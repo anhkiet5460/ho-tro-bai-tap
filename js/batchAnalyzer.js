@@ -574,7 +574,7 @@ async function runBatchAnalysis() {
 
   const queue = currentSession.submissions.filter((s) => s.status !== 'done');
   const total = currentSession.submissions.length;
-  const concurrency = Math.max(1, Math.min(3, Number(document.getElementById('anConcurrency').value) || 2));
+  const concurrency = Math.max(1, Math.min(4, Number(document.getElementById('anConcurrency').value) || 3));
   const feedbackStyle = document.getElementById('anFeedbackStyle').value || 'balanced';
 
   isRunning = true;
@@ -595,22 +595,36 @@ async function runBatchAnalysis() {
   renderAnalysisResults();
 
   let cursor = 0;
+  const startTime = Date.now();
   const updateProgress = (currentName = '') => {
     const done = currentSession.submissions.filter((s) => s.status === 'done' || s.status === 'error').length;
-    progCount.textContent = `${done}/${total}`;
+    const sec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+    progCount.textContent = `${done}/${total} (${sec}s)`;
     progFill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
     progLabel.textContent = currentName ? `Đang chấm: ${currentName}...` : `Hoàn tất ${done}/${total}`;
   };
   updateProgress(queue[0]?.studentName || '');
 
-  const worker = async () => {
-    while (isRunning && cursor < queue.length) {
-      const sub = queue[cursor++];
-      sub.status = 'running';
-      updateProgress(sub.studentName);
-      renderStudentsResultTable();
-      try {
-        sub.analysis = await analyzeSubmissionWithAI(
+  const gradeWithRetry = async (sub) => {
+    try {
+      return await analyzeSubmissionWithAI(
+        {
+          problemText: currentSession.problemText,
+          referenceSolution: currentSession.referenceSolution,
+          maxScore: currentSession.maxScore,
+          feedbackStyle,
+          submission: sub
+        },
+        settings,
+        currentAbortController.signal
+      );
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      // Auto-retry once on rate limit (429) or transient parse/network error
+      if (err.httpStatus === 429 || /429|JSON|Failed to fetch/i.test(err.message || '')) {
+        await new Promise((r) => setTimeout(r, err.httpStatus === 429 ? 2500 : 600));
+        if (!isRunning) throw err;
+        return await analyzeSubmissionWithAI(
           {
             problemText: currentSession.problemText,
             referenceSolution: currentSession.referenceSolution,
@@ -621,6 +635,19 @@ async function runBatchAnalysis() {
           settings,
           currentAbortController.signal
         );
+      }
+      throw err;
+    }
+  };
+
+  const worker = async () => {
+    while (isRunning && cursor < queue.length) {
+      const sub = queue[cursor++];
+      sub.status = 'running';
+      updateProgress(sub.studentName);
+      renderStudentsResultTable();
+      try {
+        sub.analysis = await gradeWithRetry(sub);
         sub.status = 'done';
         sub.errorMessage = '';
       } catch (err) {
@@ -633,7 +660,7 @@ async function runBatchAnalysis() {
       }
       updateProgress();
       renderAnalysisResults();
-      if (isRunning && cursor < queue.length) await new Promise((r) => setTimeout(r, 350));
+      if (isRunning && cursor < queue.length) await new Promise((r) => setTimeout(r, 100));
     }
   };
 
