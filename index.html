@@ -3,133 +3,151 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chuyên Tin — Chuẩn hóa đề VNOJ, Sinh Test &amp; Chấm bài</title>
+  <title>CHUYÊN TIN PIXEL — Chuẩn hóa VNOJ, Sinh Test &amp; Chấm bài</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Pixelify+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github.min.css" />
-  <link rel="stylesheet" href="./css/styles.css?v=4" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/styles/github.min.css" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body>
-  <!-- Minimalist Top Navigation -->
-  <header class="site-header">
-    <div class="header-inner">
-      <div class="site-brand">Chuyên Tin</div>
+  <!-- Pixel Art Top Window Bar -->
+  <header class="px-header">
+    <div class="px-header-inner">
+      <div class="px-brand">
+        <span class="px-logo-box" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges">
+            <rect x="2" y="2" width="12" height="12" fill="#f59e0b" />
+            <rect x="4" y="5" width="2" height="2" fill="#1e1b2e" />
+            <rect x="10" y="5" width="2" height="2" fill="#1e1b2e" />
+            <rect x="5" y="10" width="6" height="2" fill="#1e1b2e" />
+          </svg>
+        </span>
+        <span class="px-brand-text">CHUYÊN TIN 8-BIT</span>
+      </div>
 
-      <nav class="site-nav" aria-label="Điều hướng chính">
-        <button type="button" class="nav-link active" data-view="wizard">Tạo bài tập</button>
-        <button type="button" class="nav-link" data-view="analyzer">Chấm bài</button>
-        <button type="button" class="nav-link" data-view="vault">
-          Lưu trữ <span class="count-tag" id="badgeVaultCount">0</span>
+      <nav class="px-nav" aria-label="Điều hướng chính">
+        <button type="button" class="px-nav-btn active" data-view="wizard">1. TẠO BÀI TẬP</button>
+        <button type="button" class="px-nav-btn" data-view="analyzer">2. CHẤM BÀI</button>
+        <button type="button" class="px-nav-btn" data-view="vault">
+          3. LƯU TRỮ [<span id="badgeVaultCount">0</span>]
         </button>
       </nav>
 
-      <div class="header-utils">
-        <button type="button" class="text-btn" id="btnQuickDemo" title="Nạp dữ liệu mẫu để xem thử">Bài mẫu</button>
-        <button type="button" class="text-btn" id="btnNewProblemWizard">Làm mới</button>
-        <button type="button" class="text-btn api-btn" data-view="settings" id="headerSettingsBtn">
-          <span class="status-dot dot-warn" id="apiStatusDot"></span>
-          <span id="apiStatusText">Cài đặt</span>
+      <div class="px-header-utils">
+        <button type="button" class="px-btn px-btn-amber px-btn-sm" id="btnQuickDemo" title="Nạp dữ liệu mẫu để thử ngay">★ BÀI MẪU</button>
+        <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnNewProblemWizard">+ MỚI</button>
+        <button type="button" class="px-btn px-btn-white px-btn-sm" data-view="settings" id="headerSettingsBtn">
+          <span class="px-led led-off" id="apiStatusDot"></span>
+          <span id="apiStatusText">CÀI ĐẶT</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Generous Whitespace Main Container -->
-  <main class="page-container">
+  <!-- Main Pixel Container -->
+  <main class="px-container">
     <!-- =========================================================== -->
-    <!-- VIEW 1: 3-STEP PROBLEM NORMALIZATION & TEST CASE GENERATOR  -->
+    <!-- VIEW 1: 3-STEP VNOJ PROBLEM & TEST CASE GENERATOR           -->
     <!-- =========================================================== -->
     <section class="view-section active" id="view-wizard">
-      <!-- Minimalist 3-Step Indicator -->
-      <div class="step-nav" id="wizardStepper">
-        <button type="button" class="step-tab active" data-step="1">
-          <span class="step-idx">Bước 1</span>
-          <span>Chuẩn hóa đề</span>
+      <!-- Pixel 3-Quest Stepper -->
+      <div class="px-stepper" id="wizardStepper">
+        <button type="button" class="px-step active" data-step="1">
+          <span class="px-step-badge">BƯỚC 1</span>
+          <span>CHUẨN HÓA ĐỀ VNOJ</span>
         </button>
-        <span class="step-divider">/</span>
-        <button type="button" class="step-tab" data-step="2">
-          <span class="step-idx">Bước 2</span>
-          <span>Tạo mô tả Test Case</span>
+        <span class="px-step-arrow">▶</span>
+        <button type="button" class="px-step" data-step="2">
+          <span class="px-step-badge">BƯỚC 2</span>
+          <span>MÔ TẢ TEST CASE</span>
         </button>
-        <span class="step-divider">/</span>
-        <button type="button" class="step-tab" data-step="3">
-          <span class="step-idx">Bước 3</span>
-          <span>Xuất Test Case (.zip)</span>
+        <span class="px-step-arrow">▶</span>
+        <button type="button" class="px-step" data-step="3">
+          <span class="px-step-badge">BƯỚC 3</span>
+          <span>XUẤT TEST (.ZIP)</span>
         </button>
       </div>
 
-      <!-- STEP 1: SOURCE INPUT + 4 STANDARDIZED FIELDS -->
+      <!-- STEP 1: SOURCE INGESTION + 4 STANDARDIZED FIELDS -->
       <div class="wizard-pane active" id="wizard-step-1">
-        <!-- Collapsible Source Ingestion Block -->
-        <details class="source-box" id="sourceBoxDetails" open>
-          <summary class="source-summary">
-            <span>Nhập đề gốc hoặc ý tưởng để AI chuẩn hóa</span>
-            <span class="muted">Hỗ trợ văn bản, .docx, ảnh chụp, PDF</span>
+        <details class="px-window px-source-window" id="sourceBoxDetails" open>
+          <summary class="px-window-bar">
+            <span class="px-window-title">▣ NHẬP ĐỀ GỐC HOẶC Ý TƯỞNG (VĂN BẢN / .DOCX / ẢNH / PDF)</span>
+            <span class="px-window-controls">[_][□][×]</span>
           </summary>
-          <div class="source-body" id="problemFileDropzone">
-            <div id="attachedMediaBox" class="media-bar" hidden></div>
-            <textarea id="wizRawInput" rows="5" placeholder="Dán đề bài thô hoặc mô tả ý tưởng bài toán vào đây (hoặc kéo thả tệp .docx / ảnh / PDF)..."></textarea>
+          <div class="px-window-body" id="problemFileDropzone">
+            <div id="attachedMediaBox" class="px-media-bar" hidden></div>
+            <textarea id="wizRawInput" rows="4" placeholder="Dán đề bài thô, ý tưởng bài toán vào đây — hoặc bấm nút Đính kèm tệp (.docx, ảnh chụp đề, PDF)..."></textarea>
             <div class="row-between">
               <div class="inline-actions">
-                <label class="btn btn-outline btn-sm file-btn">
-                  Đính kèm tệp (.docx, ảnh, PDF)
+                <label class="px-btn px-btn-white px-btn-sm file-btn">
+                  📎 ĐÍNH KÈM TỆP (.DOCX / ẢNH / PDF)
                   <input type="file" id="problemSourceFileInput" accept=".docx,.txt,.md,.pdf,.png,.jpg,.jpeg,.webp" hidden />
                 </label>
-                <input type="text" id="wizExtraNotes" class="note-inline-input" placeholder="Ghi chú thêm (tùy chọn)..." />
+                <input type="text" id="wizExtraNotes" class="note-inline-input" placeholder="Ghi chú thêm cho AI (tùy chọn)..." />
               </div>
               <div class="inline-actions">
-                <button type="button" class="btn btn-ghost btn-sm" id="btnClearStep1">Xóa</button>
-                <button type="button" class="btn btn-primary" id="btnRunStep1Normalize">Chuẩn hóa bằng AI</button>
+                <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnClearStep1">XÓA</button>
+                <button type="button" class="px-btn px-btn-blue" id="btnRunStep1Normalize">⚡ CHUẨN HÓA ĐỀ BẰNG AI</button>
               </div>
             </div>
-            <div class="status-line" id="step1Status" hidden></div>
+            <div class="px-alert" id="step1Status" hidden></div>
           </div>
         </details>
 
-        <!-- Exact 4 Standardized Fields for Editing & Direct Copying -->
-        <div class="minimal-panel form-stack">
-          <div class="field-block">
-            <div class="field-head">
-              <label for="edProbCode">Mã bài <span class="hint-inline">(bắt đầu bằng <code>thptdd_</code>)</span></label>
-              <button type="button" class="copy-link" data-copy-target="edProbCode" data-copy-label="Mã bài">Sao chép</button>
-            </div>
-            <input type="text" id="edProbCode" class="mono-input" value="thptdd_" placeholder="thptdd_tenbai" />
+        <!-- 4 Standardized VNOJ Fields -->
+        <div class="px-window">
+          <div class="px-window-bar static-bar">
+            <span class="px-window-title">▣ NỘI DUNG ĐỀ ĐÃ CHUẨN HÓA (SỬA HOẶC SAO CHÉP TRỰC TIẾP)</span>
+            <span class="px-window-controls">VNOJ FORMAT</span>
           </div>
-
-          <div class="field-block">
-            <div class="field-head">
-              <label for="edProbTitle">Tên bài toán</label>
-              <button type="button" class="copy-link" data-copy-target="edProbTitle" data-copy-label="Tên bài toán">Sao chép</button>
-            </div>
-            <input type="text" id="edProbTitle" placeholder="Ví dụ: Tính tổng hai số" />
-          </div>
-
-          <div class="field-block">
-            <div class="field-head">
-              <label for="edProbCategories">Dạng bài tập <span class="hint-inline">(nhiều dạng cách nhau bởi dấu <code>|</code>)</span></label>
-              <button type="button" class="copy-link" data-copy-target="edProbCategories" data-copy-label="Dạng bài tập">Sao chép</button>
-            </div>
-            <input type="text" id="edProbCategories" placeholder="Ví dụ: Số học | Tìm kiếm nhị phân | Tham lam" />
-          </div>
-
-          <div class="field-block">
-            <div class="field-head">
-              <label for="edProbContent">Nội dung bài toán <span class="hint-inline">(Markdown &amp; LaTeX <code>~...~</code> chuẩn VNOJ)</span></label>
-              <div class="inline-actions">
-                <div class="mode-switch" id="contentModeSwitch">
-                  <button type="button" class="mode-btn active" data-cmode="edit">Soạn thảo</button>
-                  <button type="button" class="mode-btn" data-cmode="split">Song song</button>
-                  <button type="button" class="mode-btn" data-cmode="preview">Xem trước</button>
-                </div>
-                <button type="button" class="copy-link" data-copy-target="edProbContent" data-copy-label="Nội dung bài toán">Sao chép</button>
+          <div class="px-window-body form-stack">
+            <!-- Field 1: Code -->
+            <div class="field-block">
+              <div class="field-head">
+                <label for="edProbCode">1. Mã bài <span class="hint-inline">(tự động bắt đầu bằng <code>thptdd_</code>)</span></label>
+                <button type="button" class="px-copy-btn" data-copy-target="edProbCode" data-copy-label="Mã bài">📋 SAO CHÉP</button>
               </div>
+              <input type="text" id="edProbCode" class="mono-input" value="thptdd_" placeholder="thptdd_tenbai" />
             </div>
 
-            <div class="editor-workspace mode-edit" id="editorWorkspace">
-              <textarea id="edProbContent" class="latex-textarea" rows="20" placeholder="Cho ~2~ số nguyên ~A~ và ~B~. Hãy tính ~A + B~.
+            <!-- Field 2: Title -->
+            <div class="field-block">
+              <div class="field-head">
+                <label for="edProbTitle">2. Tên bài toán</label>
+                <button type="button" class="px-copy-btn" data-copy-target="edProbTitle" data-copy-label="Tên bài toán">📋 SAO CHÉP</button>
+              </div>
+              <input type="text" id="edProbTitle" placeholder="Ví dụ: Tính chu vi tam giác" />
+            </div>
+
+            <!-- Field 3: Categories -->
+            <div class="field-block">
+              <div class="field-head">
+                <label for="edProbCategories">3. Dạng bài tập <span class="hint-inline">(nhiều dạng cách nhau bởi dấu <code>|</code>)</span></label>
+                <button type="button" class="px-copy-btn" data-copy-target="edProbCategories" data-copy-label="Dạng bài tập">📋 SAO CHÉP</button>
+              </div>
+              <input type="text" id="edProbCategories" placeholder="Ví dụ: Cơ bản | Hình học | Số học" />
+            </div>
+
+            <!-- Field 4: Unified VNOJ Content Editor -->
+            <div class="field-block">
+              <div class="field-head">
+                <label for="edProbContent">4. Nội dung bài toán <span class="hint-inline">(1 ô chung Markdown &amp; LaTeX <code>~...~</code>)</span></label>
+                <div class="inline-actions">
+                  <div class="px-mode-group" id="contentModeSwitch">
+                    <button type="button" class="px-mode-btn active" data-cmode="edit">SOẠN THẢO</button>
+                    <button type="button" class="px-mode-btn" data-cmode="split">SONG SONG</button>
+                    <button type="button" class="px-mode-btn" data-cmode="preview">XEM TRƯỚC</button>
+                  </div>
+                  <button type="button" class="px-copy-btn" data-copy-target="edProbContent" data-copy-label="Nội dung bài toán">📋 SAO CHÉP</button>
+                </div>
+              </div>
+
+              <div class="editor-workspace mode-edit" id="editorWorkspace">
+                <textarea id="edProbContent" class="latex-textarea" rows="18" placeholder="Cho ~2~ số nguyên ~A~ và ~B~. Hãy tính ~A + B~.
 
 ## Input
 
@@ -157,169 +175,174 @@ Ghi ra tổng ~A + B~.
 ## Note
 
 Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
-              <div id="vnojLivePreview" class="vnoj-preview-pane"></div>
+                <div id="vnojLivePreview" class="vnoj-preview-pane"></div>
+              </div>
             </div>
-          </div>
 
-          <!-- Reference solution tucked cleanly into a minimalist disclosure -->
-          <details class="minimal-details">
-            <summary>Lời giải tham chiếu dùng để tính Output cho bộ Test (Python / C++)</summary>
-            <div class="details-inner form-stack">
-              <div class="field-block">
-                <div class="field-head">
-                  <label for="edProbSolPy">Lời giải Python 3 (chạy trên trình duyệt khi tạo bộ Test)</label>
-                  <button type="button" class="copy-link" data-copy-target="edProbSolPy" data-copy-label="Code Python">Sao chép</button>
+            <!-- Reference Solution Disclosure -->
+            <details class="px-details">
+              <summary>▶ Lời giải tham chiếu dùng để tính Output bộ Test (Python / C++)</summary>
+              <div class="details-inner form-stack">
+                <div class="field-block">
+                  <div class="field-head">
+                    <label for="edProbSolPy">Code Python 3 (dùng chạy tạo Output cho bộ Test ngay trên web)</label>
+                    <button type="button" class="px-copy-btn" data-copy-target="edProbSolPy" data-copy-label="Code Python">📋 SAO CHÉP</button>
+                  </div>
+                  <textarea id="edProbSolPy" class="mono-textarea" rows="7" placeholder="import sys&#10;a, b = map(int, sys.stdin.read().split())&#10;print(a + b)"></textarea>
                 </div>
-                <textarea id="edProbSolPy" class="mono-textarea" rows="8" placeholder="import sys&#10;a, b = map(int, sys.stdin.read().split())&#10;print(a + b)"></textarea>
-              </div>
-              <div class="field-block">
-                <div class="field-head">
-                  <label for="edProbSolCpp">Lời giải C++17 (tùy chọn lưu kèm đáp án)</label>
-                  <button type="button" class="copy-link" data-copy-target="edProbSolCpp" data-copy-label="Code C++">Sao chép</button>
+                <div class="field-block">
+                  <div class="field-head">
+                    <label for="edProbSolCpp">Code C++17 (lưu kèm đáp án giảng dạy)</label>
+                    <button type="button" class="px-copy-btn" data-copy-target="edProbSolCpp" data-copy-label="Code C++">📋 SAO CHÉP</button>
+                  </div>
+                  <textarea id="edProbSolCpp" class="mono-textarea" rows="7" placeholder="#include <bits/stdc++.h>&#10;using namespace std;&#10;int main() { ... }"></textarea>
                 </div>
-                <textarea id="edProbSolCpp" class="mono-textarea" rows="8" placeholder="#include <bits/stdc++.h>&#10;using namespace std;&#10;int main() { ... }"></textarea>
               </div>
-            </div>
-          </details>
+            </details>
 
-          <div class="step-footer">
-            <div class="inline-actions">
-              <button type="button" class="btn btn-outline btn-sm" id="btnSaveCurrentProblem">Lưu bài tập</button>
-              <div class="dropdown">
-                <button type="button" class="btn btn-outline btn-sm" id="btnExportProblemDrop">Xuất đề bài ▾</button>
-                <div class="dropdown-menu" id="exportProblemMenu">
-                  <button type="button" data-pexport="md">Tải tệp Markdown (.md)</button>
-                  <button type="button" data-pexport="docx-exam">Xuất Word (.docx) — Chỉ đề</button>
-                  <button type="button" data-pexport="docx-full">Xuất Word (.docx) — Đề + Lời giải</button>
-                  <button type="button" data-pexport="pdf-exam">In / Xuất PDF — Chỉ đề</button>
+            <div class="step-footer">
+              <div class="inline-actions">
+                <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnSaveCurrentProblem">💾 LƯU BÀI</button>
+                <div class="dropdown">
+                  <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnExportProblemDrop">⬇ XUẤT ĐỀ ▾</button>
+                  <div class="dropdown-menu" id="exportProblemMenu">
+                    <button type="button" data-pexport="md">Tải tệp Markdown (.md)</button>
+                    <button type="button" data-pexport="docx-exam">Xuất Word (.docx) — Chỉ đề</button>
+                    <button type="button" data-pexport="docx-full">Xuất Word (.docx) — Đề + Lời giải</button>
+                    <button type="button" data-pexport="pdf-exam">In / Xuất PDF — Chỉ đề</button>
+                  </div>
                 </div>
               </div>
+              <button type="button" class="px-btn px-btn-emerald" id="btnGoToStep2">
+                TIẾP TỤC BƯỚC 2: TẠO TEST CASE ▶
+              </button>
             </div>
-            <button type="button" class="btn btn-primary" id="btnGoToStep2">
-              Bước 2: Tạo mô tả Test Case →
-            </button>
           </div>
         </div>
       </div>
 
       <!-- STEP 2: EDITABLE TEST CASE DESCRIPTION TABLE -->
       <div class="wizard-pane" id="wizard-step-2">
-        <div class="minimal-panel form-stack">
-          <div class="panel-top">
-            <div>
-              <h2 class="section-heading">Bảng mô tả các Test Case</h2>
-              <p class="muted" id="testPlanStrategyNote">Thêm mới hoặc điều chỉnh số lượng test cho từng nhóm theo nội dung đề bài.</p>
-            </div>
-            <div class="inline-actions">
-              <span class="meta-label" id="testPlanTotalCount">Tổng: 0 test</span>
-              <button type="button" class="btn btn-outline btn-sm" id="btnRegenerateTestPlan">Gợi ý lại bằng AI</button>
-              <button type="button" class="btn btn-outline btn-sm" id="btnAddTestPlanRow">+ Thêm dòng test</button>
-            </div>
+        <div class="px-window">
+          <div class="px-window-bar static-bar">
+            <span class="px-window-title">▣ BƯỚC 2: BẢNG MÔ TẢ CÁC TEST CASE</span>
+            <span class="px-window-controls" id="testPlanTotalCount">TỔNG: 0 TEST</span>
           </div>
+          <div class="px-window-body form-stack">
+            <div class="row-between">
+              <p class="muted" id="testPlanStrategyNote">Giáo viên có thể thêm dòng mới hoặc điều chỉnh số lượng cho từng nhóm test case.</p>
+              <div class="inline-actions">
+                <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnRegenerateTestPlan">⚡ AI GỢI Ý LẠI (~10 TEST)</button>
+                <button type="button" class="px-btn px-btn-amber px-btn-sm" id="btnAddTestPlanRow">+ THÊM DÒNG TEST</button>
+              </div>
+            </div>
 
-          <div class="status-line" id="step2Status" hidden></div>
+            <div class="px-alert" id="step2Status" hidden></div>
 
-          <div class="table-wrap">
-            <table class="minimal-table plan-table">
-              <thead>
-                <tr>
-                  <th style="width:140px;">Nhóm / Subtask</th>
-                  <th style="width:76px;">Điểm</th>
-                  <th style="width:155px;">Phân loại</th>
-                  <th>Mô tả chi tiết điều kiện &amp; giới hạn sinh test</th>
-                  <th style="width:92px;">Số lượng</th>
-                  <th style="width:44px;"></th>
-                </tr>
-              </thead>
-              <tbody id="testPlanTbody"></tbody>
-            </table>
-          </div>
+            <div class="table-wrap">
+              <table class="px-table plan-table">
+                <thead>
+                  <tr>
+                    <th style="width:145px;">Subtask / Nhóm</th>
+                    <th style="width:76px;">Điểm</th>
+                    <th style="width:165px;">Loại test</th>
+                    <th>Mô tả điều kiện &amp; giới hạn dữ liệu</th>
+                    <th style="width:94px;">Số lượng</th>
+                    <th style="width:46px;">Xóa</th>
+                  </tr>
+                </thead>
+                <tbody id="testPlanTbody"></tbody>
+              </table>
+            </div>
 
-          <div class="step-footer">
-            <button type="button" class="btn btn-ghost" data-goto-step="1">← Quay lại Bước 1</button>
-            <button type="button" class="btn btn-primary" id="btnGoToStep3">
-              Bước 3: Tạo &amp; Xuất Test Case (.zip) →
-            </button>
+            <div class="step-footer">
+              <button type="button" class="px-btn px-btn-white" data-goto-step="1">◀ QUAY LẠI BƯỚC 1</button>
+              <button type="button" class="px-btn px-btn-emerald" id="btnGoToStep3">
+                TIẾP TỤC BƯỚC 3: XUẤT TEST (.ZIP) ▶
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- STEP 3: GENERATE & EXPORT TEST CASES AS THEMIS / VNOJ ZIP -->
+      <!-- STEP 3: EXPORT TEST CASES AS THEMIS OR VNOJ ZIP -->
       <div class="wizard-pane" id="wizard-step-3">
-        <div class="minimal-panel form-stack">
-          <div class="panel-top">
-            <div>
-              <h2 class="section-heading">Xuất bộ Test Case (.zip)</h2>
-              <p class="muted" id="step3CodeHint">Sinh dữ liệu Input / Output thực tế và nén thành tệp .zip chuẩn Themis hoặc VNOJ.</p>
-            </div>
-            <div class="inline-actions">
-              <button type="button" class="btn btn-outline btn-sm" id="btnAiWriteGenScript">Viết lại Script sinh</button>
-              <button type="button" class="btn btn-primary" id="btnExecuteTestGeneration">Sinh dữ liệu Test</button>
-            </div>
+        <div class="px-window">
+          <div class="px-window-bar static-bar">
+            <span class="px-window-title">▣ BƯỚC 3: SINH &amp; XUẤT BỘ TEST CASE (.ZIP)</span>
+            <span class="px-window-controls">THEMIS &amp; VNOJ</span>
           </div>
-
-          <div class="status-line" id="step3Status" hidden></div>
-
-          <!-- Export Cards (Shown prominently once generated) -->
-          <div id="generatedBundleCard" class="export-result-box" hidden>
-            <div class="export-grid">
-              <div class="export-option-card">
-                <div>
-                  <div class="export-option-title">Chuẩn Themis (.zip)</div>
-                  <p class="muted" id="themisDescText">Bỏ tiền tố <code>thptdd_</code>, cấu trúc <code>TENBAI/Test01/TENBAI.INP &amp; .OUT</code></p>
-                </div>
-                <button type="button" class="btn btn-primary" id="btnDlThemisZip">Tải Themis (.zip)</button>
-              </div>
-
-              <div class="export-option-card">
-                <div>
-                  <div class="export-option-title">Chuẩn VNOJ (.zip)</div>
-                  <p class="muted" id="vnojDescText">Giữ mã <code>thptdd_...</code>, kèm <code>init.yml</code>, <code>statement.md</code> và các tệp <code>.in/.out</code></p>
-                </div>
-                <button type="button" class="btn btn-primary" id="btnDlVnojZip">Tải VNOJ (.zip)</button>
+          <div class="px-window-body form-stack">
+            <div class="row-between">
+              <p class="muted" id="step3CodeHint">Chạy Python ngay trên trình duyệt để tạo Input/Output và nén thành tệp .zip.</p>
+              <div class="inline-actions">
+                <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnAiWriteGenScript">⚡ AI VIẾT LẠI SCRIPT SINH</button>
+                <button type="button" class="px-btn px-btn-blue" id="btnExecuteTestGeneration">▶ CHẠY SINH BỘ TEST</button>
               </div>
             </div>
 
-            <div class="table-wrap max-h-320" style="margin-top:20px;">
-              <table class="minimal-table">
-                <thead>
-                  <tr>
-                    <th style="width:80px;">Test</th>
-                    <th style="width:140px;">Nhóm</th>
-                    <th>Mô tả</th>
-                    <th style="width:130px;">Dung lượng</th>
-                    <th style="width:90px;">Thời gian</th>
-                    <th style="width:68px;">Xem</th>
-                  </tr>
-                </thead>
-                <tbody id="generatedCasesTbody"></tbody>
-              </table>
+            <div class="px-alert" id="step3Status" hidden></div>
+
+            <div id="generatedBundleCard" class="form-stack" hidden>
+              <div class="export-grid">
+                <div class="px-export-card">
+                  <div>
+                    <div class="px-export-title">📦 CHUẨN THEMIS (.ZIP)</div>
+                    <p class="muted" id="themisDescText">Bỏ tiền tố <code>thptdd_</code>, cấu trúc <code>TENBAI/Test01/TENBAI.INP &amp; .OUT</code></p>
+                  </div>
+                  <button type="button" class="px-btn px-btn-blue" id="btnDlThemisZip">⬇ TẢI GÓI THEMIS (.ZIP)</button>
+                </div>
+
+                <div class="px-export-card">
+                  <div>
+                    <div class="px-export-title">🌐 CHUẨN VNOJ (.ZIP)</div>
+                    <p class="muted" id="vnojDescText">Giữ mã <code>thptdd_...</code>, kèm <code>init.yml</code>, <code>statement.md</code> và <code>.in/.out</code></p>
+                  </div>
+                  <button type="button" class="px-btn px-btn-emerald" id="btnDlVnojZip">⬇ TẢI GÓI VNOJ (.ZIP)</button>
+                </div>
+              </div>
+
+              <div class="table-wrap max-h-320">
+                <table class="px-table">
+                  <thead>
+                    <tr>
+                      <th style="width:86px;">Test</th>
+                      <th style="width:145px;">Nhóm</th>
+                      <th>Mô tả</th>
+                      <th style="width:130px;">Dung lượng</th>
+                      <th style="width:92px;">Thời gian</th>
+                      <th style="width:70px;">Xem</th>
+                    </tr>
+                  </thead>
+                  <tbody id="generatedCasesTbody"></tbody>
+                </table>
+              </div>
+
+              <details class="px-details" id="bundleInitYmlWrap">
+                <summary>▶ Xem cấu hình VNOJ (<code>init.yml</code>)</summary>
+                <div class="details-inner">
+                  <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+                    <button type="button" class="px-copy-btn" id="btnCopyInitYml">📋 SAO CHÉP INIT.YML</button>
+                  </div>
+                  <pre class="clean-pre" id="bundleInitYmlPre"></pre>
+                </div>
+              </details>
             </div>
 
-            <details class="minimal-details" id="bundleInitYmlWrap" style="margin-top:14px;">
-              <summary>Xem cấu hình VNOJ (<code>init.yml</code>)</summary>
-              <div class="details-inner">
-                <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
-                  <button type="button" class="copy-link" id="btnCopyInitYml">Sao chép init.yml</button>
+            <details class="px-details">
+              <summary>▶ Xem / Chỉnh sửa Script Python sinh Input (<code>generator.py</code>)</summary>
+              <div class="details-inner form-stack">
+                <div class="field-head">
+                  <span class="muted">Hàm <code>generate_input(case_type, params, index_in_row, rng) -&gt; str</code></span>
+                  <button type="button" class="px-copy-btn" data-copy-target="edGeneratorScript" data-copy-label="Script sinh test">📋 SAO CHÉP</button>
                 </div>
-                <pre class="clean-pre" id="bundleInitYmlPre"></pre>
+                <textarea id="edGeneratorScript" class="mono-textarea" rows="11"></textarea>
               </div>
             </details>
-          </div>
 
-          <details class="minimal-details">
-            <summary>Script Python sinh Input (<code>generator.py</code>) — Nhấp để xem hoặc chỉnh sửa thủ công</summary>
-            <div class="details-inner form-stack">
-              <div class="field-head">
-                <span class="muted">Hàm <code>generate_input(case_type, params, index_in_row, rng) -&gt; str</code></span>
-                <button type="button" class="copy-link" data-copy-target="edGeneratorScript" data-copy-label="Script sinh test">Sao chép</button>
-              </div>
-              <textarea id="edGeneratorScript" class="mono-textarea" rows="12"></textarea>
+            <div class="step-footer">
+              <button type="button" class="px-btn px-btn-white" data-goto-step="2">◀ QUAY LẠI BƯỚC 2</button>
             </div>
-          </details>
-
-          <div class="step-footer">
-            <button type="button" class="btn btn-ghost" data-goto-step="2">← Quay lại Bước 2 (Chỉnh số lượng test)</button>
           </div>
         </div>
       </div>
@@ -329,340 +352,353 @@ Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
     <!-- VIEW 2: BATCH GRADING & STUDENT FEEDBACK EXPORT             -->
     <!-- =========================================================== -->
     <section class="view-section" id="view-analyzer">
-      <div class="minimal-panel form-stack">
-        <div class="panel-top">
-          <div>
-            <h2 class="section-heading">Chấm và nhận xét bài làm hàng loạt</h2>
-            <p class="muted">Phân tích mã nguồn của học sinh và xuất phiếu nhận xét bản đẹp (PDF / Word).</p>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnNewAnalysisSession">Làm mới phiên</button>
+      <div class="px-window">
+        <div class="px-window-bar static-bar">
+          <span class="px-window-title">▣ CHẤM &amp; NHẬN XÉT BÀI LÀM HÀNG LOẠT</span>
+          <button type="button" class="px-copy-btn" style="color:#fff;border-color:#fff;" id="btnNewAnalysisSession">LÀM MỚI</button>
         </div>
-
-        <div class="two-col-layout">
-          <div class="form-stack">
-            <div class="form-row">
-              <div class="field-block">
-                <label for="anLibraryProblemSelect">Chọn đề bài đã lưu</label>
-                <select id="anLibraryProblemSelect">
-                  <option value="">-- Nhập đề thủ công --</option>
-                </select>
+        <div class="px-window-body form-stack">
+          <div class="two-col-layout">
+            <div class="form-stack">
+              <div class="form-row">
+                <div class="field-block">
+                  <label for="anLibraryProblemSelect">Chọn bài tập đã lưu</label>
+                  <select id="anLibraryProblemSelect">
+                    <option value="">-- Nhập đề thủ công --</option>
+                  </select>
+                </div>
+                <div class="field-block">
+                  <label for="anSessionName">Tên lớp / Đợt chấm</label>
+                  <input type="text" id="anSessionName" placeholder="Ví dụ: Lớp 11 Tin — Bài 1" />
+                </div>
               </div>
               <div class="field-block">
-                <label for="anSessionName">Tên lớp / Đợt chấm</label>
-                <input type="text" id="anSessionName" placeholder="Ví dụ: Lớp 11 Tin — Bài 1" />
+                <label for="anProblemText">Nội dung đề bài</label>
+                <textarea id="anProblemText" rows="5" placeholder="Chọn bài tập ở trên hoặc dán đề bài vào đây..."></textarea>
               </div>
             </div>
-            <div class="field-block">
-              <label for="anProblemText">Nội dung đề bài</label>
-              <textarea id="anProblemText" rows="5" placeholder="Chọn bài từ danh sách trên hoặc dán nội dung đề bài vào đây..."></textarea>
+
+            <div class="px-dropzone" id="codeDropzone">
+              <div class="dropzone-title">📦 THẢ FILE CODE HOẶC .ZIP THEMIS VÀO ĐÂY</div>
+              <div class="muted" style="margin:6px 0 14px;">Hỗ trợ <code>.cpp</code>, <code>.py</code>, <code>.pas</code>, <code>.c</code>, <code>.java</code> &amp; thư mục <code>TenHS/TenBai.cpp</code></div>
+              <div class="inline-actions" style="justify-content:center;">
+                <label class="px-btn px-btn-blue px-btn-sm file-btn">
+                  CHỌN FILE / .ZIP
+                  <input type="file" id="submissionFilesInput" multiple accept=".zip,.cpp,.c,.cc,.cxx,.h,.py,.pas,.pp,.java,.txt" hidden />
+                </label>
+                <label class="px-btn px-btn-white px-btn-sm file-btn">
+                  CHỌN THƯ MỤC
+                  <input type="file" id="submissionFolderInput" webkitdirectory directory multiple hidden />
+                </label>
+              </div>
             </div>
           </div>
 
-          <div class="dropzone" id="codeDropzone">
-            <div class="dropzone-title">Thả tệp mã nguồn hoặc tệp .ZIP Themis vào đây</div>
-            <div class="muted" style="margin:6px 0 14px;">Hỗ trợ <code>.cpp</code>, <code>.py</code>, <code>.pas</code>, <code>.c</code>, <code>.java</code> và thư mục <code>TenHS/TenBai.cpp</code></div>
-            <div class="inline-actions" style="justify-content:center;">
-              <label class="btn btn-outline btn-sm file-btn">
-                Chọn tệp / .ZIP
-                <input type="file" id="submissionFilesInput" multiple accept=".zip,.cpp,.c,.cc,.cxx,.h,.py,.pas,.pp,.java,.txt" hidden />
-              </label>
-              <label class="btn btn-outline btn-sm file-btn">
-                Chọn thư mục
-                <input type="file" id="submissionFolderInput" webkitdirectory directory multiple hidden />
-              </label>
+          <details class="px-details">
+            <summary>▶ Tùy chọn chấm nâng cao (Thang điểm, Ngưỡng trùng lặp, Tốc độ chạy)</summary>
+            <div class="details-inner form-stack">
+              <div class="form-row three-col">
+                <div class="field-block">
+                  <label for="anMaxScore">Thang điểm</label>
+                  <input type="number" id="anMaxScore" value="20" min="1" max="100" />
+                </div>
+                <div class="field-block">
+                  <label for="anSimThreshold">Ngưỡng giống nhau (%)</label>
+                  <input type="number" id="anSimThreshold" value="75" min="40" max="100" />
+                </div>
+                <div class="field-block">
+                  <label for="anFilterProblem">Lọc theo mã bài</label>
+                  <select id="anFilterProblem">
+                    <option value="__ALL__">Tất cả tệp đã nạp</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field-block">
+                  <label for="anConcurrency">Số bài chấm song song</label>
+                  <select id="anConcurrency">
+                    <option value="1">1 bài / lượt</option>
+                    <option value="2">2 bài / lượt</option>
+                    <option value="3" selected>3 bài / lượt (Khuyên dùng)</option>
+                    <option value="4">4 bài / lượt</option>
+                  </select>
+                </div>
+                <div class="field-block">
+                  <label for="anFeedbackStyle">Phong cách nhận xét gửi học sinh</label>
+                  <select id="anFeedbackStyle">
+                    <option value="balanced" selected>Khích lệ và chỉ rõ lỗi cần sửa</option>
+                    <option value="strict">Đi thẳng vào lỗi kỹ thuật</option>
+                    <option value="concise">Ngắn gọn (1–2 câu)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-block">
+                <label for="anReferenceSolution">Ghi chú chấm / Lời giải tham chiếu (tùy chọn)</label>
+                <textarea id="anReferenceSolution" rows="2"></textarea>
+              </div>
             </div>
-          </div>
-        </div>
+          </details>
 
-        <details class="minimal-details">
-          <summary>Tùy chọn chấm nâng cao (Thang điểm, Ngưỡng trùng lặp, Tốc độ xử lý)</summary>
-          <div class="details-inner form-stack">
-            <div class="form-row three-col">
-              <div class="field-block">
-                <label for="anMaxScore">Thang điểm</label>
-                <input type="number" id="anMaxScore" value="20" min="1" max="100" />
-              </div>
-              <div class="field-block">
-                <label for="anSimThreshold">Ngưỡng cảnh báo giống nhau (%)</label>
-                <input type="number" id="anSimThreshold" value="75" min="40" max="100" />
-              </div>
-              <div class="field-block">
-                <label for="anFilterProblem">Lọc theo mã bài</label>
-                <select id="anFilterProblem">
-                  <option value="__ALL__">Tất cả tệp đã nạp</option>
-                </select>
+          <div id="loadedFilesSection" class="loaded-block" hidden>
+            <div class="row-between" style="margin-bottom:10px;">
+              <strong id="loadedFilesSummary">0 bài nộp</strong>
+              <div class="inline-actions">
+                <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnRunSimilarityOnly">🔍 SO TRÙNG LẶP</button>
+                <button type="button" class="px-btn px-btn-red px-btn-sm" id="btnClearSubmissions">XÓA DS</button>
               </div>
             </div>
-            <div class="form-row">
-              <div class="field-block">
-                <label for="anConcurrency">Số bài phân tích đồng thời</label>
-                <select id="anConcurrency">
-                  <option value="1">1 bài / lượt</option>
-                  <option value="2">2 bài / lượt</option>
-                  <option value="3" selected>3 bài / lượt (Khuyên dùng)</option>
-                  <option value="4">4 bài / lượt</option>
-                </select>
-              </div>
-              <div class="field-block">
-                <label for="anFeedbackStyle">Giọng điệu nhận xét</label>
-                <select id="anFeedbackStyle">
-                  <option value="balanced" selected>Khích lệ và chỉ rõ điểm cần sửa</option>
-                  <option value="strict">Thẳng thắn vào lỗi kỹ thuật</option>
-                  <option value="concise">Ngắn gọn (1–2 câu)</option>
-                </select>
-              </div>
-            </div>
-            <div class="field-block">
-              <label for="anReferenceSolution">Ghi chú chấm / Lời giải tham chiếu (tùy chọn)</label>
-              <textarea id="anReferenceSolution" rows="2"></textarea>
-            </div>
-          </div>
-        </details>
 
-        <div id="loadedFilesSection" class="loaded-block" hidden>
-          <div class="row-between" style="margin-bottom:10px;">
-            <span id="loadedFilesSummary" class="muted">0 bài nộp</span>
-            <div class="inline-actions">
-              <button type="button" class="btn btn-outline btn-sm" id="btnRunSimilarityOnly">Kiểm tra trùng lặp</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnClearSubmissions">Xóa danh sách</button>
+            <div class="table-wrap max-h-240">
+              <table class="px-table">
+                <thead>
+                  <tr>
+                    <th style="width:36px;"><input type="checkbox" id="chkAllSubmissions" checked /></th>
+                    <th>Học sinh</th>
+                    <th>Tệp</th>
+                    <th>Ngôn ngữ</th>
+                    <th>Dòng</th>
+                    <th style="width:64px;">Xem</th>
+                  </tr>
+                </thead>
+                <tbody id="loadedFilesTbody"></tbody>
+              </table>
             </div>
-          </div>
 
-          <div class="table-wrap max-h-240">
-            <table class="minimal-table">
-              <thead>
-                <tr>
-                  <th style="width:36px;"><input type="checkbox" id="chkAllSubmissions" checked /></th>
-                  <th>Học sinh</th>
-                  <th>Tệp</th>
-                  <th>Ngôn ngữ</th>
-                  <th>Dòng</th>
-                  <th style="width:60px;">Mã</th>
-                </tr>
-              </thead>
-              <tbody id="loadedFilesTbody"></tbody>
-            </table>
-          </div>
-
-          <div class="run-bar">
-            <div class="run-progress-wrap" id="analysisProgressWrap" hidden>
-              <div class="row-between" style="font-size:12.5px;margin-bottom:4px;">
-                <span id="analysisProgressLabel">Đang phân tích...</span>
-                <span id="analysisProgressCount">0/0</span>
+            <div class="run-bar">
+              <div class="run-progress-wrap" id="analysisProgressWrap" hidden>
+                <div class="row-between" style="font-size:12.5px;margin-bottom:4px;font-weight:600;">
+                  <span id="analysisProgressLabel">Đang phân tích...</span>
+                  <span id="analysisProgressCount">0/0</span>
+                </div>
+                <div class="px-hp-bar">
+                  <div class="px-hp-fill" id="analysisProgressFill" style="width:0%"></div>
+                </div>
               </div>
-              <div class="progress-track">
-                <div class="progress-fill" id="analysisProgressFill" style="width:0%"></div>
+              <div class="inline-actions" style="margin-left:auto;">
+                <button type="button" class="px-btn px-btn-red px-btn-sm" id="btnStopAnalysis" hidden>■ DỪNG</button>
+                <button type="button" class="px-btn px-btn-amber px-btn-sm" id="btnRetryFailed" hidden>↻ CHẠY LẠI LỖI</button>
+                <button type="button" class="px-btn px-btn-emerald" id="btnStartBatchAnalysis">▶ PHÂN TÍCH BẰNG AI</button>
               </div>
-            </div>
-            <div class="inline-actions" style="margin-left:auto;">
-              <button type="button" class="btn btn-outline btn-sm" id="btnStopAnalysis" hidden>Dừng</button>
-              <button type="button" class="btn btn-outline btn-sm" id="btnRetryFailed" hidden>Chạy lại bài lỗi</button>
-              <button type="button" class="btn btn-primary" id="btnStartBatchAnalysis">Phân tích bằng AI</button>
             </div>
           </div>
         </div>
       </div>
 
       <!-- Grading Results -->
-      <div id="analyzerResultsContainer" class="minimal-panel form-stack" hidden>
-        <div class="panel-top">
-          <div>
-            <h2 class="section-heading" id="resultSessionTitle">Kết quả nhận xét</h2>
-            <p class="muted" id="resultSessionMeta"></p>
-          </div>
-          <div class="inline-actions">
-            <button type="button" class="btn btn-outline btn-sm" id="btnSaveSessionNow">Lưu kết quả</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btnGenerateClassSummary">Tổng hợp cả lớp</button>
-            <div class="dropdown">
-              <button type="button" class="btn btn-primary btn-sm" id="btnExportStudentReportDrop">Xuất PDF / Word gửi học sinh ▾</button>
-              <div class="dropdown-menu" id="exportStudentReportMenu">
-                <button type="button" data-rexport="pdf-cards">PDF bản đẹp — Phiếu từng học sinh (1 HS/trang)</button>
-                <button type="button" data-rexport="docx-cards">Word (.docx) bản đẹp — Phiếu từng học sinh</button>
-                <div class="dropdown-divider"></div>
-                <button type="button" data-rexport="pdf-class">PDF bản đẹp — Báo cáo tổng hợp cả lớp</button>
-                <button type="button" data-rexport="docx-class">Word (.docx) bản đẹp — Báo cáo cả lớp</button>
-                <div class="dropdown-divider"></div>
-                <button type="button" data-rexport="xlsx">Bảng điểm Excel (.xlsx)</button>
+      <div id="analyzerResultsContainer" class="px-window" hidden>
+        <div class="px-window-bar static-bar">
+          <span class="px-window-title" id="resultSessionTitle">▣ KẾT QUẢ NHẬN XÉT HỌC SINH</span>
+          <span class="px-window-controls" id="resultSessionMeta"></span>
+        </div>
+        <div class="px-window-body form-stack">
+          <div class="row-between">
+            <div class="stats-strip" id="resultStatsRow" style="flex:1;"></div>
+            <div class="inline-actions">
+              <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnSaveSessionNow">💾 LƯU</button>
+              <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnGenerateClassSummary">⚡ TỔNG HỢP LỚP</button>
+              <div class="dropdown">
+                <button type="button" class="px-btn px-btn-blue px-btn-sm" id="btnExportStudentReportDrop">📄 XUẤT PDF / WORD ĐẸP ▾</button>
+                <div class="dropdown-menu" id="exportStudentReportMenu">
+                  <button type="button" data-rexport="pdf-cards">🖨️ PDF bản đẹp — Phiếu từng học sinh (1 HS/trang)</button>
+                  <button type="button" data-rexport="docx-cards">📄 Word (.docx) bản đẹp — Phiếu từng học sinh</button>
+                  <div class="dropdown-divider"></div>
+                  <button type="button" data-rexport="pdf-class">🖨️ PDF bản đẹp — Báo cáo tổng hợp cả lớp</button>
+                  <button type="button" data-rexport="docx-class">📄 Word (.docx) bản đẹp — Báo cáo cả lớp</button>
+                  <div class="dropdown-divider"></div>
+                  <button type="button" data-rexport="xlsx">📊 Xuất bảng điểm Excel (.xlsx)</button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="stats-strip" id="resultStatsRow"></div>
-        <div class="summary-callout" id="aiClassSummaryBox" hidden></div>
+          <div class="summary-callout" id="aiClassSummaryBox" hidden></div>
 
-        <div class="row-between subnav-row">
-          <div class="subnav-tabs" id="resultViewTabs">
-            <button type="button" class="subnav-btn active" data-rtab="students">Danh sách học sinh (<span id="tabStudentCount">0</span>)</button>
-            <button type="button" class="subnav-btn" data-rtab="similarity">Cảnh báo giống nhau (<span id="tabSimCount">0</span>)</button>
-          </div>
-          <div class="inline-actions">
-            <input type="text" id="resultSearchInput" class="input-compact" placeholder="Tìm tên học sinh..." />
-            <select id="resultSortSelect" class="input-compact">
-              <option value="name">Tên A–Z</option>
-              <option value="score-desc">Điểm cao → thấp</option>
-              <option value="score-asc">Điểm thấp → cao</option>
-              <option value="sim-desc">Mức giống nhau</option>
-            </select>
-          </div>
-        </div>
-
-        <div id="rtab-students" class="rtab-pane active">
-          <div class="table-wrap">
-            <table class="minimal-table">
-              <thead>
-                <tr>
-                  <th style="width:185px;">Học sinh</th>
-                  <th style="width:82px;">Điểm</th>
-                  <th style="width:125px;">Độ phức tạp</th>
-                  <th>Lỗi chính &amp; Nhận xét gửi học sinh</th>
-                  <th style="width:136px;">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody id="resultsTbody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div id="rtab-similarity" class="rtab-pane">
-          <div id="similarityPairsContainer"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =========================================================== -->
-    <!-- VIEW 3: UNIFIED ARCHIVE (SAVED PROBLEMS & SESSIONS)         -->
-    <!-- =========================================================== -->
-    <section class="view-section" id="view-vault">
-      <div class="row-between">
-        <div class="subnav-tabs" id="vaultTabs">
-          <button type="button" class="subnav-btn active" data-vtab="problems">Bài tập đã lưu (<span id="vaultProbCount">0</span>)</button>
-          <button type="button" class="subnav-btn" data-vtab="sessions">Lịch sử chấm bài (<span id="vaultSessCount">0</span>)</button>
-        </div>
-        <input type="text" id="vaultSearch" class="input-compact" style="width:260px;" placeholder="Tìm kiếm..." />
-      </div>
-
-      <div id="vtab-problems" class="vtab-pane active">
-        <div id="libraryGrid" class="archive-list"></div>
-      </div>
-      <div id="vtab-sessions" class="vtab-pane">
-        <div id="historyList" class="archive-list"></div>
-      </div>
-    </section>
-
-    <!-- =========================================================== -->
-    <!-- VIEW 4: MINIMALIST SETTINGS                                 -->
-    <!-- =========================================================== -->
-    <section class="view-section" id="view-settings">
-      <div class="minimal-panel narrow-panel form-stack">
-        <h2 class="section-heading">Cài đặt hệ thống</h2>
-
-        <form id="settingsForm" class="form-stack">
-          <div class="form-row">
-            <div class="field-block">
-              <label for="setProvider">Nhà cung cấp AI</label>
-              <select id="setProvider">
-                <option value="gemini">Google Gemini (Hỗ trợ đọc Ảnh &amp; PDF)</option>
-                <option value="openai">OpenAI</option>
-                <option value="custom">Tương thích OpenAI</option>
+          <div class="row-between subnav-row">
+            <div class="px-mode-group" id="resultViewTabs">
+              <button type="button" class="px-mode-btn active" data-rtab="students">HỌC SINH (<span id="tabStudentCount">0</span>)</button>
+              <button type="button" class="px-mode-btn" data-rtab="similarity">GIỐNG NHAU (<span id="tabSimCount">0</span>)</button>
+            </div>
+            <div class="inline-actions">
+              <input type="text" id="resultSearchInput" class="input-compact" placeholder="Tìm học sinh..." />
+              <select id="resultSortSelect" class="input-compact">
+                <option value="name">Tên A–Z</option>
+                <option value="score-desc">Điểm cao → thấp</option>
+                <option value="score-asc">Điểm thấp → cao</option>
+                <option value="sim-desc">Mức giống nhau</option>
               </select>
             </div>
-            <div class="field-block">
-              <label for="setModel">Mô hình</label>
-              <div class="inline-row">
-                <select id="setModelPreset"></select>
-                <input type="text" id="setModel" placeholder="Tên model..." />
+          </div>
+
+          <div id="rtab-students" class="rtab-pane active">
+            <div class="table-wrap">
+              <table class="px-table">
+                <thead>
+                  <tr>
+                    <th style="width:190px;">Học sinh</th>
+                    <th style="width:86px;">Điểm</th>
+                    <th style="width:128px;">Độ phức tạp</th>
+                    <th>Lỗi chính &amp; Nhận xét gửi học sinh</th>
+                    <th style="width:140px;">Xuất / Sửa</th>
+                  </tr>
+                </thead>
+                <tbody id="resultsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="rtab-similarity" class="rtab-pane">
+            <div id="similarityPairsContainer"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================== -->
+    <!-- VIEW 3: ARCHIVE VAULT                                       -->
+    <!-- =========================================================== -->
+    <section class="view-section" id="view-vault">
+      <div class="px-window">
+        <div class="px-window-bar static-bar">
+          <span class="px-window-title">▣ KHO LƯU TRỮ TRÊN TRÌNH DUYỆT</span>
+          <span class="px-window-controls">LOCAL DB</span>
+        </div>
+        <div class="px-window-body form-stack">
+          <div class="row-between">
+            <div class="px-mode-group" id="vaultTabs">
+              <button type="button" class="px-mode-btn active" data-vtab="problems">BÀI TẬP (<span id="vaultProbCount">0</span>)</button>
+              <button type="button" class="px-mode-btn" data-vtab="sessions">LỊCH SỬ CHẤM (<span id="vaultSessCount">0</span>)</button>
+            </div>
+            <input type="text" id="vaultSearch" class="input-compact" style="width:260px;" placeholder="Tìm kiếm..." />
+          </div>
+
+          <div id="vtab-problems" class="vtab-pane active">
+            <div id="libraryGrid" class="archive-list"></div>
+          </div>
+          <div id="vtab-sessions" class="vtab-pane">
+            <div id="historyList" class="archive-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================== -->
+    <!-- VIEW 4: SETTINGS                                            -->
+    <!-- =========================================================== -->
+    <section class="view-section" id="view-settings">
+      <div class="px-window narrow-window">
+        <div class="px-window-bar static-bar">
+          <span class="px-window-title">▣ CÀI ĐẶT AI &amp; DỮ LIỆU</span>
+          <span class="px-window-controls">CONFIG</span>
+        </div>
+        <div class="px-window-body form-stack">
+          <form id="settingsForm" class="form-stack">
+            <div class="form-row">
+              <div class="field-block">
+                <label for="setProvider">Nhà cung cấp AI</label>
+                <select id="setProvider">
+                  <option value="gemini">Google Gemini (Đọc tốt Ảnh &amp; PDF)</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="custom">Tương thích OpenAI</option>
+                </select>
+              </div>
+              <div class="field-block">
+                <label for="setModel">Mô hình (Model)</label>
+                <div class="inline-row">
+                  <select id="setModelPreset"></select>
+                  <input type="text" id="setModel" placeholder="Model..." />
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="field-block" id="customBaseUrlGroup" hidden>
-            <label for="setCustomBaseUrl">Endpoint Base URL</label>
-            <input type="url" id="setCustomBaseUrl" placeholder="https://api.deepseek.com/v1" />
-          </div>
-
-          <div class="field-block">
-            <label for="setApiKey">API Key <span class="hint-inline">(chỉ lưu trên trình duyệt của bạn)</span></label>
-            <div class="inline-row">
-              <input type="password" id="setApiKey" placeholder="Nhập khóa API..." autocomplete="off" style="flex:1;" />
-              <button type="button" class="btn btn-outline btn-sm" id="btnToggleApiKey" style="flex:0 0 auto;">Hiện</button>
+            <div class="field-block" id="customBaseUrlGroup" hidden>
+              <label for="setCustomBaseUrl">Endpoint Base URL</label>
+              <input type="url" id="setCustomBaseUrl" placeholder="https://api.deepseek.com/v1" />
             </div>
-            <div class="muted" id="apiKeyHint" style="margin-top:4px;">
-              Lấy miễn phí Gemini API Key tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
-            </div>
-          </div>
 
-          <hr class="hairline" />
-
-          <div class="form-row three-col">
             <div class="field-block">
-              <label for="setDefaultSchool">Tên trường / Đơn vị</label>
-              <input type="text" id="setDefaultSchool" />
+              <label for="setApiKey">API Key <span class="hint-inline">(chỉ lưu trên trình duyệt của bạn)</span></label>
+              <div class="inline-row">
+                <input type="password" id="setApiKey" placeholder="Dán khóa API vào đây..." autocomplete="off" style="flex:1;" />
+                <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnToggleApiKey" style="flex:0 0 auto;">HIỆN</button>
+              </div>
+              <div class="muted" id="apiKeyHint" style="margin-top:4px;">
+                Lấy miễn phí Gemini API Key tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
+              </div>
             </div>
-            <div class="field-block">
-              <label for="setDefaultTeacher">Giáo viên</label>
-              <input type="text" id="setDefaultTeacher" placeholder="Thầy/Cô..." />
+
+            <hr class="px-hr" />
+
+            <div class="form-row three-col">
+              <div class="field-block">
+                <label for="setDefaultSchool">Tên trường / Đơn vị</label>
+                <input type="text" id="setDefaultSchool" />
+              </div>
+              <div class="field-block">
+                <label for="setDefaultTeacher">Tên giáo viên</label>
+                <input type="text" id="setDefaultTeacher" placeholder="Thầy/Cô..." />
+              </div>
+              <div class="field-block">
+                <label for="setDefaultScore">Thang điểm chấm</label>
+                <input type="number" id="setDefaultScore" value="20" min="1" max="100" />
+              </div>
             </div>
-            <div class="field-block">
-              <label for="setDefaultScore">Thang điểm chấm</label>
-              <input type="number" id="setDefaultScore" value="20" min="1" max="100" />
+
+            <div class="inline-actions">
+              <button type="submit" class="px-btn px-btn-blue">💾 LƯU CÀI ĐẶT</button>
+              <button type="button" class="px-btn px-btn-white" id="btnTestApi">🔌 KIỂM TRA KẾT NỐI</button>
             </div>
-          </div>
+            <div class="px-alert" id="settingsStatus" hidden></div>
+          </form>
 
-          <div class="inline-actions">
-            <button type="submit" class="btn btn-primary">Lưu cài đặt</button>
-            <button type="button" class="btn btn-outline" id="btnTestApi">Kiểm tra kết nối</button>
-          </div>
-          <div class="status-line" id="settingsStatus" hidden></div>
-        </form>
+          <hr class="px-hr" />
 
-        <hr class="hairline" />
-
-        <div class="row-between">
-          <div>
-            <strong>Sao lưu dữ liệu</strong>
-            <div class="muted">Xuất hoặc khôi phục tệp <code>.json</code> khi chuyển máy tính.</div>
-          </div>
-          <div class="inline-actions">
-            <button type="button" class="btn btn-outline btn-sm" id="btnExportBackup">Xuất .json</button>
-            <label class="btn btn-outline btn-sm file-btn">
-              Nhập .json
-              <input type="file" id="importBackupInput" accept=".json" hidden />
-            </label>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnWipeAllData">Xóa tất cả</button>
+          <div class="row-between">
+            <div>
+              <strong>Sao lưu &amp; Khôi phục (.json)</strong>
+              <div class="muted">Dùng khi chuyển dữ liệu sang máy tính khác.</div>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnExportBackup">XUẤT .JSON</button>
+              <label class="px-btn px-btn-white px-btn-sm file-btn">
+                NHẬP .JSON
+                <input type="file" id="importBackupInput" accept=".json" hidden />
+              </label>
+              <button type="button" class="px-btn px-btn-red px-btn-sm" id="btnWipeAllData">XÓA HẾT</button>
+            </div>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Minimalist Modal -->
+  <!-- Pixel Modal -->
   <div class="modal-backdrop" id="modalBackdrop" hidden>
-    <div class="modal-dialog" id="modalDialog" role="dialog" aria-modal="true">
-      <div class="modal-header">
-        <h3 id="modalTitle">Chi tiết</h3>
-        <button type="button" class="text-btn" id="btnCloseModal" aria-label="Đóng">Đóng ✕</button>
+    <div class="px-window modal-dialog" id="modalDialog" role="dialog" aria-modal="true">
+      <div class="px-window-bar static-bar">
+        <span class="px-window-title" id="modalTitle">CHI TIẾT</span>
+        <button type="button" class="px-close-btn" id="btnCloseModal" aria-label="Đóng">[×]</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
       <div class="modal-footer" id="modalFooter"></div>
     </div>
   </div>
 
-  <!-- Minimalist Toast -->
+  <!-- Pixel Toast -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <!-- Printable A4 Root -->
+  <!-- Clean Academic A4 Print Root (for Student PDF Reports) -->
   <div id="printRoot" class="print-root"></div>
 
-  <!-- Libraries -->
+  <!-- External Libraries -->
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/lib/common.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 
-  <script type="module" src="./js/app.js?v=4"></script>
+  <!-- Unified Single-File App Script (Zero Broken Module Imports / Stale Sub-module Cache!) -->
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
