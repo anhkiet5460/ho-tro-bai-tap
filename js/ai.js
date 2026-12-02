@@ -160,8 +160,11 @@ export function extractJsonFromText(rawText) {
     throw new Error('Phản hồi từ AI trống.');
   }
   let cleaned = rawText.trim();
-  const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  if (fenceMatch) cleaned = fenceMatch[1].trim();
+  // Only strip outer markdown code fence when the response ITSELF is wrapped in ```...```
+  // (Otherwise inner ``` blocks inside "content" Sample Input/Output would be wrongly extracted!)
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?\s*```\s*$/i, '').trim();
+  }
 
   try {
     return JSON.parse(cleaned);
