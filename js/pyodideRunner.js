@@ -67,6 +67,87 @@ def _ct_run_solution(sol_code: str, inp_text: str):
   }
 }
 
+/**
+ * Repairs Python source code if AI over-escaped newlines into literal "\n" or "\t" outside string literals.
+ */
+export function normalizePythonSource(rawCode) {
+  let code = String(rawCode || '').replace(/\r\n/g, '\n');
+  if (!code.includes('\\n') && !code.includes('\\t')) return code;
+
+  // Scan tracking string literals so we only unescape \n / \t that appear OUTSIDE strings
+  let out = '';
+  let quote = null; // "'", '"', "'''", '"""'
+  for (let i = 0; i < code.length; i++) {
+    const ch = code[i];
+
+    if (quote) {
+      out += ch;
+      if (ch === '\\' && i + 1 < code.length) {
+        out += code[i + 1];
+        i++;
+        continue;
+      }
+      if (quote.length === 3) {
+        if (code.slice(i, i + 3) === quote) {
+          out += quote.slice(1);
+          i += 2;
+          quote = null;
+        }
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+
+    // Outside string literal
+    if (ch === '#') {
+      // Comment until real newline (or literal \n if whole file is single-line)
+      const rest = code.slice(i);
+      const realNl = rest.indexOf('\n');
+      const litNl = rest.indexOf('\\n');
+      if (litNl !== -1 && (realNl === -1 || litNl < realNl)) {
+        out += rest.slice(0, litNl) + '\n';
+        i += litNl + 1;
+        continue;
+      }
+    }
+
+    if (code.slice(i, i + 3) === "'''" || code.slice(i, i + 3) === '"""') {
+      quote = code.slice(i, i + 3);
+      out += quote;
+      i += 2;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      out += ch;
+      continue;
+    }
+
+    if (ch === '\\') {
+      const next = code[i + 1];
+      if (next === 'n') {
+        out += '\n';
+        i++;
+        continue;
+      }
+      if (next === 't') {
+        out += '\t';
+        i++;
+        continue;
+      }
+      if (next === 'r') {
+        i++;
+        continue;
+      }
+    }
+
+    out += ch;
+  }
+
+  return out;
+}
+
 export async function generateTestSuiteInBrowser({
   problem,
   testPlan,
@@ -77,7 +158,8 @@ export async function generateTestSuiteInBrowser({
   if (!testPlan?.length) throw new Error('Bảng mô tả Test Case đang trống.');
   if (!generatorScript?.trim()) throw new Error('Chưa có script Python sinh Input.');
 
-  const solPy = (problem.solutionCodePy || '').trim();
+  const solPy = normalizePythonSource(problem.solutionCodePy || '').trim();
+  const cleanGenScript = normalizePythonSource(generatorScript);
   if (!solPy) {
     throw new Error('Bài toán chưa có lời giải Python tham chiếu (mở mục Lời giải tham chiếu ở Bước 1 để kiểm tra).');
   }
@@ -88,7 +170,7 @@ export async function generateTestSuiteInBrowser({
   const samples = extractSamplesFromVnojMarkdown(problem.content || '');
 
   onStatus('Đang nạp script sinh dữ liệu đầu vào...');
-  py.globals.set('_ct_gen_code', generatorScript);
+  py.globals.set('_ct_gen_code', cleanGenScript);
   await py.runPythonAsync(`
 _ct_gen_ns = {}
 exec(compile(_ct_gen_code, "<generator.py>", "exec"), _ct_gen_ns)

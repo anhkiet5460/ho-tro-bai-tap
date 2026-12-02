@@ -1,6 +1,7 @@
 // Unified AI Client with JSON LaTeX repair, Gemini 2.5 latency optimization,
 // and exact VNOJ ~...~ 4-field problem normalization + ~10-test default plan.
 
+import { normalizePythonSource } from './pyodideRunner.js';
 import { normalizeVnojCode } from './utils.js';
 
 export const MODEL_PRESETS = {
@@ -429,8 +430,8 @@ Trả về JSON duy nhất đúng schema:
       ? result.categories.join(' | ')
       : String(result.categories || 'Cơ bản').trim(),
     content: String(result.content || '').trim(),
-    solutionCodePy: String(result.solutionCodePy || '').trim(),
-    solutionCodeCpp: String(result.solutionCodeCpp || '').trim()
+    solutionCodePy: normalizePythonSource(String(result.solutionCodePy || '').trim()),
+    solutionCodeCpp: normalizePythonSource(String(result.solutionCodeCpp || '').trim())
   };
 }
 
