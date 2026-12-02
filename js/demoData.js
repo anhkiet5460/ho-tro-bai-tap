@@ -1,97 +1,43 @@
-// Demo VNOJ Problem (with real executable test plan + Python generator) & Demo Batch Grading Session
+// Minimalist Demo Dataset matching exact VNOJ ~...~ format, "thptdd_" prefix, "|" categories, and 10-test plan
 
 export function createDemoProblem() {
   return {
     id: 'demo_prob_tramsac',
-    code: 'TRAMSAC',
+    code: 'thptdd_tramsac',
     title: 'Chia chặng trạm sạc xe điện',
-    level: 'HSG Cấp Tỉnh / Thành phố',
-    topics: ['Tìm kiếm nhị phân', 'Tham lam'],
-    timeLimit: '1.0 giây',
-    memoryLimit: '256 MB',
-    maxScore: 20,
-    statement:
-      'Trên một tuyến đường cao tốc dài gồm $N$ đoạn đường liên tiếp được đánh số từ $1$ đến $N$. Để đi hết đoạn đường thứ $i$, một chiếc xe điện cần tiêu thụ chính xác $a_i$ đơn vị năng lượng.\n\n' +
-      'Ban quản lý dự kiến chia toàn bộ $N$ đoạn đường này thành **không quá $K$ chặng liên tiếp** (mỗi chặng gồm ít nhất một đoạn đường và có một trạm sạc đặt tại điểm kết thúc chặng). Khi đi qua mỗi chặng, xe phải đủ pin để vượt qua tất cả các đoạn đường trong chặng đó mà không cần sạc giữa chừng.\n\n' +
-      '**Yêu cầu:** Hãy tìm dung lượng pin tối thiểu $C$ cần thiết của chiếc xe điện sao cho tồn tại cách chia $N$ đoạn đường thành không quá $K$ chặng liên tiếp mà tổng năng lượng tiêu thụ của mỗi chặng không vượt quá $C$.',
-    inputFormat:
-      '- Dòng đầu tiên chứa hai số nguyên dương $N$ và $K$ ($1 \\le K \\le N \\le 2 \\cdot 10^5$).\n' +
-      '- Dòng thứ hai chứa $N$ số nguyên dương $a_1, a_2, \\dots, a_N$ ($1 \\le a_i \\le 10^9$).',
-    outputFormat:
-      'In ra một số nguyên duy nhất là dung lượng pin tối thiểu $C$ tìm được.',
-    constraints:
-      '- $1 \\le K \\le N \\le 2 \\cdot 10^5$\n' +
-      '- $1 \\le a_i \\le 10^9$ với mọi $1 \\le i \\le N$.\n' +
-      '- Lưu ý: Tổng $\\sum a_i$ có thể lên tới $2 \\cdot 10^{14}$, vượt giới hạn kiểu số nguyên 32-bit (`int`).',
-    subtasks: [
-      { name: 'Subtask 1', score: 6, constraint: '$N \\le 20$, $a_i \\le 10^3$' },
-      { name: 'Subtask 2', score: 6, constraint: '$N \\le 1000$, $K \\le 100$, $a_i \\le 10^6$' },
-      { name: 'Subtask 3', score: 8, constraint: 'Không có ràng buộc bổ sung ($N \\le 2 \\cdot 10^5, a_i \\le 10^9$)' }
-    ],
-    samples: [
-      {
-        input: '5 3\n7 2 5 10 8',
-        output: '14',
-        explanation:
-          'Chia thành 3 chặng: $[7, 2, 5]$ (tổng $14$), $[10]$ (tổng $10$), $[8]$ (tổng $8$). Dung lượng pin lớn nhất là $\\max(14, 10, 8) = 14$.'
-      },
-      {
-        input: '5 2\n7 2 5 10 8',
-        output: '18',
-        explanation:
-          'Chia thành 2 chặng: $[7, 2, 5]$ (tổng $14$) và $[10, 8]$ (tổng $18$). Kết quả tối ưu là $18$.'
-      }
-    ],
-    solutionIdea:
-      '- **Subtask 1 ($N \\le 20$):** Duyệt quay lui hoặc bitmask chọn điểm ngắt.\n' +
-      '- **Subtask 2 ($N \\le 1000, K \\le 100$):** Quy hoạch động $dp[i][j] = \\min_{t < i} \\max(dp[t][j-1], S_i - S_t)$, độ phức tạp $O(N^2 K)$.\n' +
-      '- **Subtask 3 (Tối ưu):** Chặt nhị phân theo đáp án $C \\in [\\max a_i, \\sum a_i]$. Kiểm tra mỗi giá trị $mid$ bằng tham lam trong $O(N)$. Tổng độ phức tạp $O(N \\log(\\sum a_i))$.',
-    timeComplexity: '$O(N \\log(\\sum a_i))$',
-    spaceComplexity: '$O(N)$',
-    solutionCodeCpp: `#include <bits/stdc++.h>
-using namespace std;
+    categories: 'Tìm kiếm nhị phân | Tham lam',
+    content: `Trên tuyến cao tốc gồm ~N~ đoạn đường liên tiếp đánh số từ ~1~ đến ~N~. Để đi hết đoạn đường thứ ~i~, một chiếc xe điện tiêu thụ ~a_i~ đơn vị năng lượng.
 
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
+Ban quản lý muốn chia ~N~ đoạn đường thành không quá ~K~ chặng liên tiếp (mỗi chặng gồm ít nhất ~1~ đoạn đường). Hãy tìm dung lượng pin tối thiểu ~C~ để tồn tại cách chia sao cho tổng năng lượng tiêu thụ của mỗi chặng không vượt quá ~C~.
 
-    int n, k;
-    if (!(cin >> n >> k)) return 0;
-    vector<long long> a(n);
-    long long lo = 0, hi = 0;
-    for (int i = 0; i < n; ++i) {
-        cin >> a[i];
-        lo = max(lo, a[i]);
-        hi += a[i];
-    }
+## Input
 
-    auto ok = [&](long long cap) -> bool {
-        int seg = 1;
-        long long cur = 0;
-        for (int i = 0; i < n; ++i) {
-            if (cur + a[i] <= cap) {
-                cur += a[i];
-            } else {
-                seg++;
-                cur = a[i];
-            }
-        }
-        return seg <= k;
-    };
+- Dòng đầu tiên chứa ~2~ số nguyên dương ~N~ và ~K~ ~(1 \\le K \\le N \\le 2 \\cdot 10^5)~, cách nhau bởi ~1~ dấu cách.
+- Dòng thứ hai chứa ~N~ số nguyên dương ~a_1, a_2, \\dots, a_N~ ~(1 \\le a_i \\le 10^9)~.
 
-    long long ans = hi;
-    while (lo <= hi) {
-        long long mid = lo + (hi - lo) / 2;
-        if (ok(mid)) {
-            ans = mid;
-            hi = mid - 1;
-        } else {
-            lo = mid + 1;
-        }
-    }
-    cout << ans << '\\n';
-    return 0;
-}`,
+## Output
+
+Ghi ra một số nguyên duy nhất là dung lượng pin tối thiểu ~C~ tìm được.
+
+## Sample Input 
+\`\`\`
+5 3
+7 2 5 10 8
+\`\`\`
+
+## Sample Output 
+\`\`\`
+14
+\`\`\`
+
+## Subtask
+- ~30\\%~ số test có ~N \\le 20, a_i \\le 1000~
+- ~30\\%~ số test tiếp theo có ~N \\le 1000, a_i \\le 10^6~
+- ~40\\%~ số test còn lại không có điều kiện gì thêm
+
+## Note
+
+Giải thích ví dụ: Chia thành ~3~ chặng ~[7, 2, 5]~ (tổng ~14~), ~[10]~ (tổng ~10~) và ~[8]~ (tổng ~8~). Giá trị lớn nhất là ~14~, nhỏ nhất có thể.`,
     solutionCodePy: `import sys
 
 data = list(map(int, sys.stdin.read().split()))
@@ -118,38 +64,62 @@ if data:
         else:
             lo = mid + 1
     print(lo)`,
-    testPlanNotes: 'Bộ test gồm 14 test phân bổ đều theo 3 Subtask: kiểm tra ví dụ mẫu, biên nhỏ (N=1, K=1, K=N), ngẫu nhiên tăng dần độ khó, bẫy chống chia đều trung bình và test giới hạn tối đa kiểm tra tràn kiểu int.',
-    testPlan: [
-      { group: 'Subtask 1', points: 6, type: 'sample', count: 2, params: 'Lấy từ 2 ví dụ mẫu đề bài', description: 'Kiểm tra hiểu đề và định dạng I/O' },
-      { group: 'Subtask 1', points: 6, type: 'edge_min', count: 2, params: 'N=1..5, K=1 hoặc K=N, a_i<=100', description: 'Biên nhỏ nhất (N=1, K=1, K=N)' },
-      { group: 'Subtask 1', points: 6, type: 'random', count: 2, params: 'N=15..20, a_i<=1000', description: 'Ngẫu nhiên giới hạn Subtask 1' },
-      { group: 'Subtask 2', points: 6, type: 'anti_greedy', count: 2, params: 'N=500, K=25, có 1 phần tử cực lớn 10^6', description: 'Chống công thức chia trung bình đơn giản' },
-      { group: 'Subtask 2', points: 6, type: 'random', count: 2, params: 'N=800..1000, K=50..100, a_i<=10^6', description: 'Ngẫu nhiên tối đa Subtask 2' },
-      { group: 'Subtask 3', points: 8, type: 'edge_special', count: 2, params: 'N=100000, K=1 và K=N, a_i=10^9', description: 'Bẫy tràn số 32-bit int (tổng ~ 10^14)' },
-      { group: 'Subtask 3', points: 8, type: 'max_constraint', count: 2, params: 'N=200000, K=random, a_i<=10^9', description: 'Giới hạn tối đa kiểm tra thời gian O(N log S)' }
-    ],
-    generatorScript: `# Script Python sinh Input chuẩn cho bài TRAMSAC
-# Định nghĩa hàm generate_input(case_type, params, index_in_row, rng) -> str
+    solutionCodeCpp: `#include <bits/stdc++.h>
+using namespace std;
 
-def generate_input(case_type: str, params: str, index_in_row: int, rng) -> str:
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n, k;
+    if (!(cin >> n >> k)) return 0;
+    vector<long long> a(n);
+    long long lo = 0, hi = 0;
+    for (int i = 0; i < n; ++i) {
+        cin >> a[i];
+        lo = max(lo, a[i]);
+        hi += a[i];
+    }
+    auto ok = [&](long long cap) {
+        int seg = 1;
+        long long cur = 0;
+        for (long long x : a) {
+            if (cur + x <= cap) cur += x;
+            else { seg++; cur = x; }
+        }
+        return seg <= k;
+    };
+    while (lo < hi) {
+        long long mid = lo + (hi - lo) / 2;
+        if (ok(mid)) hi = mid;
+        else lo = mid + 1;
+    }
+    cout << lo << '\\n';
+    return 0;
+}`,
+    testPlanNotes: 'Gợi ý 10 test gọn nhẹ chia theo đúng tỉ lệ 30% - 30% - 40% của 3 Subtask trong đề bài.',
+    testPlan: [
+      { group: 'Subtask 1 (30%)', points: 30, type: 'sample', count: 1, params: 'Sample đề bài', description: 'Ví dụ mẫu trong đề bài' },
+      { group: 'Subtask 1 (30%)', points: 30, type: 'edge_min', count: 2, params: 'N=1..20, K=1 hoặc K=N, a_i<=1000', description: 'Biên nhỏ N=1 và ngẫu nhiên Subtask 1' },
+      { group: 'Subtask 2 (30%)', points: 30, type: 'anti_greedy', count: 1, params: 'N=500, K=25, có 1 phần tử lớn 10^6', description: 'Bẫy chống chia đều trung bình' },
+      { group: 'Subtask 2 (30%)', points: 30, type: 'random', count: 2, params: 'N=800..1000, a_i<=10^6', description: 'Ngẫu nhiên Subtask 2' },
+      { group: 'Subtask 3 (40%)', points: 40, type: 'edge_special', count: 2, params: 'N=5000, K=1 và K=N, a_i=10^9', description: 'Kiểm tra tràn kiểu int 32-bit' },
+      { group: 'Subtask 3 (40%)', points: 40, type: 'max_constraint', count: 2, params: 'N=10000, a_i<=10^9', description: 'Giới hạn lớn kiểm tra O(N log S)' }
+    ],
+    generatorScript: `def generate_input(case_type: str, params: str, index_in_row: int, rng) -> str:
     p = (params or "").lower()
 
     if case_type == "edge_min":
         if index_in_row == 0:
             return "1 1\\n42\\n"
-        n = 5
-        k = n if index_in_row % 2 == 1 else 1
-        a = [rng.randint(1, 100) for _ in range(n)]
+        n = 18
+        k = rng.randint(2, 6)
+        a = [rng.randint(1, 1000) for _ in range(n)]
         return f"{n} {k}\\n" + " ".join(map(str, a)) + "\\n"
 
     if case_type == "anti_greedy":
-        n = 500
-        k = 25
+        n, k = 500, 25
         a = [rng.randint(1, 50) for _ in range(n)]
         a[rng.randint(0, n - 1)] = 10**6
-        if index_in_row % 2 == 1:
-            a[0] = 999999
-            a[-1] = 888888
         return f"{n} {k}\\n" + " ".join(map(str, a)) + "\\n"
 
     if case_type == "edge_special":
@@ -164,20 +134,10 @@ def generate_input(case_type: str, params: str, index_in_row: int, rng) -> str:
         a = [rng.randint(1, 10**9) for _ in range(n)]
         return f"{n} {k}\\n" + " ".join(map(str, a)) + "\\n"
 
-    # Random cases parsed by constraint hint
-    if "1000" in p and "10^6" in p:
-        n = rng.randint(800, 1000)
-        k = rng.randint(20, 100)
-        a = [rng.randint(1, 10**6) for _ in range(n)]
-    elif "200000" in p or "10^9" in p:
-        n = rng.randint(50000, 150000)
-        k = rng.randint(5, n // 2)
-        a = [rng.randint(1, 10**9) for _ in range(n)]
-    else:
-        n = rng.randint(12, 20)
-        k = rng.randint(2, n - 1)
-        a = [rng.randint(1, 1000) for _ in range(n)]
-
+    n = rng.randint(800, 1000) if "1000" in p else rng.randint(10, 20)
+    mx = 10**6 if "10^6" in p else 1000
+    k = rng.randint(2, min(100, n))
+    a = [rng.randint(1, mx) for _ in range(n)]
     return f"{n} {k}\\n" + " ".join(map(str, a)) + "\\n"
 `
   };
@@ -185,9 +145,7 @@ def generate_input(case_type: str, params: str, index_in_row: int, rng) -> str:
 
 export function createDemoSession() {
   const p = createDemoProblem();
-  const problemText =
-    `Bài ${p.code} — ${p.title}\n${p.statement}\n\nInput:\n${p.inputFormat}\n\nOutput:\n${p.outputFormat}\n\nSubtasks:\n` +
-    p.subtasks.map((s) => `- ${s.name} (${s.score}đ): ${s.constraint}`).join('\n');
+  const problemText = `${p.title} (${p.code})\nDạng bài: ${p.categories}\n\n${p.content}`;
 
   const submissions = [
     {
@@ -238,14 +196,13 @@ int main() {
         score: 20,
         level: 'Tối ưu',
         approach: 'Chặt nhị phân kết quả kết hợp kiểm tra tham lam tuyến tính.',
-        estimatedSubtasks: 'Qua toàn bộ Subtask 1, 2, 3 (100% test).',
-        timeComplexity: 'O(N log(sum(a)))',
+        estimatedSubtasks: 'Đạt trọn vẹn 100% số test (cả 3 Subtask).',
+        timeComplexity: 'O(N log S)',
         spaceComplexity: 'O(N)',
         errors: [],
-        codeQuality: 'Code rất sạch, dùng long long hợp lý, tối ưu tốc độ nhập xuất chuẩn thi HSG.',
-        studentFeedback:
-          'Bài làm xuất sắc! Em cài đặt chặt nhị phân kết quả gọn gàng, xử lý chuẩn kiểu dữ liệu 64-bit và định dạng tệp TRAMSAC.INP/OUT. Phát huy phong độ này nhé!',
-        teacherNotes: 'Có thể lấy bài của Khôi làm bài mẫu chữa trên lớp.'
+        codeQuality: 'Mã nguồn sạch, dùng long long hợp lý và tối ưu nhập xuất.',
+        studentFeedback: 'Bài làm xuất sắc! Em cài đặt chặt nhị phân gọn gàng, xử lý tốt kiểu số nguyên 64-bit và định dạng tệp.',
+        teacherNotes: ''
       }
     },
     {
@@ -291,23 +248,15 @@ int main() {
         score: 12,
         level: 'Khá tốt',
         approach: 'Chặt nhị phân kết quả kết hợp kiểm tra tham lam.',
-        estimatedSubtasks: 'Qua Subtask 1 và 2; bị WA ở Subtask 3 do tràn số nguyên 32-bit.',
-        timeComplexity: 'O(N log(sum(a)))',
+        estimatedSubtasks: 'Qua Subtask 1 và 2 (60%); sai ở Subtask 3 do tràn kiểu int.',
+        timeComplexity: 'O(N log S)',
         spaceComplexity: 'O(N)',
         errors: [
-          {
-            type: 'Tràn số',
-            detail: 'Khai báo `r`, `mid`, `s`, `ans` bằng `int` trong khi tổng $\\sum a_i$ lên tới $2\\cdot 10^{14}$, gây tràn số ở Subtask 3.'
-          },
-          {
-            type: 'Phong cách code',
-            detail: 'Thiếu `ios::sync_with_stdio(false); cin.tie(nullptr);` khi đọc $2\\cdot 10^5$ số.'
-          }
+          { type: 'Tràn số', detail: 'Biến l, r, mid, s dùng kiểu int bị tràn khi tổng vượt 2·10^9 ở Subtask 3.' }
         ],
-        codeQuality: 'Ý tưởng hoàn toàn đúng và mạch lạc nhưng cần kiểm tra kỹ giới hạn kiểu dữ liệu.',
-        studentFeedback:
-          'Em nắm rất vững thuật toán chặt nhị phân kết quả! Tuy nhiên cần đổi các biến tổng và cận `l, r, mid, s, ans` sang `long long` để không bị tràn số ở Subtask 3, và nhớ thêm fast I/O nhé.',
-        teacherNotes: 'Lỗi kinh điển khi gặp ràng buộc a_i <= 10^9.'
+        codeQuality: 'Cấu trúc hàm rõ ràng nhưng cần chú ý giới hạn dữ liệu.',
+        studentFeedback: 'Em nắm vững thuật toán chặt nhị phân! Hãy đổi các biến tổng và cận l, r, mid, s sang long long để đạt điểm tối đa nhé.',
+        teacherNotes: ''
       }
     },
     {
@@ -357,14 +306,14 @@ int main() {
       analysis: {
         score: 20,
         level: 'Tối ưu',
-        approach: 'Chặt nhị phân kết quả kết hợp kiểm tra tham lam.',
-        estimatedSubtasks: 'Qua toàn bộ 3 subtask.',
-        timeComplexity: 'O(N log(sum(a)))',
+        approach: 'Chặt nhị phân kết quả kết hợp tham lam.',
+        estimatedSubtasks: 'Qua 100% số test.',
+        timeComplexity: 'O(N log S)',
         spaceComplexity: 'O(N)',
         errors: [],
-        codeQuality: 'Cấu trúc mã nguồn trùng khớp rất cao với bài của Nguyễn Minh Khôi.',
-        studentFeedback: 'Thuật toán và cài đặt chính xác, xử lý đầy đủ giới hạn 64-bit và định dạng tệp.',
-        teacherNotes: 'Cảnh báo: cần trao đổi thêm vì cấu trúc code trùng khớp với Nguyễn Minh Khôi.'
+        codeQuality: 'Cấu trúc code giống bài của Nguyễn Minh Khôi (đổi tên biến).',
+        studentFeedback: 'Thuật toán và cài đặt chính xác, xử lý đầy đủ giới hạn dữ liệu.',
+        teacherNotes: ''
       }
     },
     {
@@ -401,120 +350,33 @@ int main() {
       analysis: {
         score: 12,
         level: 'Đúng một phần',
-        approach: 'Quy hoạch động cơ bản $dp[i][j]$ với mảng cộng dồn.',
-        estimatedSubtasks: 'Qua Subtask 1 và 2 (12 điểm); bị TLE và RTE ở Subtask 3.',
-        timeComplexity: 'O(N^2 * K)',
-        spaceComplexity: 'O(N * K)',
+        approach: 'Quy hoạch động O(N^2 · K).',
+        estimatedSubtasks: 'Qua Subtask 1 và 2; quá thời gian và tràn mảng ở Subtask 3.',
+        timeComplexity: 'O(N^2 · K)',
+        spaceComplexity: 'O(N · K)',
         errors: [
-          { type: 'Quá thời gian (TLE)', detail: 'Thuật toán QHĐ 3 vòng lặp $O(N^2 K)$ vượt giới hạn thời gian khi $N = 2\\cdot 10^5$.' },
-          { type: 'Tràn mảng / MLE', detail: 'Khai báo `dp[1005][105]` sẽ tràn mảng khi gặp test $N > 1000$.' }
+          { type: 'Quá thời gian (TLE)', detail: 'QHĐ 3 vòng lặp vượt thời gian khi N = 2·10^5.' }
         ],
-        codeQuality: 'Cài đặt QHĐ rõ ràng, biết dùng `long long` và `INF = 1e18`.',
-        studentFeedback:
-          'Em cài đặt rất chắc tay hướng Quy hoạch động ăn trọn điểm Subtask 1–2! Để đạt điểm tuyệt đối, em hãy áp dụng kỹ thuật chặt nhị phân theo đáp án để giảm độ phức tạp xuống $O(N \\log S)$.',
-        teacherNotes: 'Tư duy tốt, chỉ cần gợi ý tính đơn điệu.'
-      }
-    },
-    {
-      id: 'sub_demo_5',
-      studentName: 'Đỗ Hải Đăng',
-      fileName: 'TRAMSAC.py',
-      problemKey: 'TRAMSAC',
-      language: 'Python',
-      code: `n, k = map(int, input().split())
-a = list(map(int, input().split()))
-lo, hi = 0, sum(a)
-
-def ok(cap):
-    seg, cur = 1, 0
-    for x in a:
-        if x > cap: return False
-        if cur + x <= cap: cur += x
-        else: seg += 1; cur = x
-    return seg <= k
-
-while lo < hi:
-    mid = (lo + hi) // 2
-    if ok(mid): hi = mid
-    else: lo = mid + 1
-print(lo)`,
-      status: 'done',
-      analysis: {
-        score: 14,
-        level: 'Khá tốt',
-        approach: 'Chặt nhị phân kết quả bằng Python.',
-        estimatedSubtasks: 'Thuật toán đúng nhưng thiếu đọc/ghi tệp TRAMSAC.INP/OUT.',
-        timeComplexity: 'O(N log(sum(a)))',
-        spaceComplexity: 'O(N)',
-        errors: [
-          { type: 'Sai I/O', detail: 'Dùng `input()`/`print()` thay vì đọc tệp `TRAMSAC.INP` và ghi `TRAMSAC.OUT`.' },
-          { type: 'Phong cách code', detail: 'Nên đặt `lo = max(a)` để thu hẹp khoảng tìm kiếm trên Python.' }
-        ],
-        codeQuality: 'Code Python gọn, kiểm tra `x > cap` cẩn thận.',
-        studentFeedback:
-          'Thuật toán của em hoàn toàn chính xác! Chỉ cần bổ sung đọc/ghi tệp `TRAMSAC.INP` và `TRAMSAC.OUT` để không mất điểm đáng tiếc khi chấm trên Themis nhé.',
-        teacherNotes: 'Nhắc cả lớp kiểm tra lại I/O tệp.'
-      }
-    },
-    {
-      id: 'sub_demo_6',
-      studentName: 'Vũ Thảo Vy',
-      fileName: 'TRAMSAC.cpp',
-      problemKey: 'TRAMSAC',
-      language: 'C++',
-      code: `#include <bits/stdc++.h>
-using namespace std;
-
-int main() {
-    freopen("TRAMSAC.INP", "r", stdin);
-    freopen("TRAMSAC.OUT", "w", stdout);
-    int n, k;
-    cin >> n >> k;
-    long long sum = 0, mx = 0;
-    for (int i = 0; i < n; i++) {
-        long long x; cin >> x;
-        sum += x; mx = max(mx, x);
-    }
-    cout << max(mx, (sum + k - 1) / k);
-}`,
-      status: 'done',
-      analysis: {
-        score: 2,
-        level: 'Sai thuật toán',
-        approach: 'Tính trực tiếp cận dưới trung bình $\\max(\\max a_i, \\lceil \\sum a_i / K \\rceil)$.',
-        estimatedSubtasks: 'Chỉ đúng ngẫu nhiên một vài trường hợp đặc biệt ($K=1$ hoặc $K=N$).',
-        timeComplexity: 'O(N)',
-        spaceComplexity: 'O(1)',
-        errors: [
-          {
-            type: 'Lỗi thuật toán',
-            detail: 'Các đoạn đường không thể cắt nhỏ nên không thể chia đều tuyệt đối. Với ví dụ `[7,2,5,10,8], K=2`, công thức ra `16` trong khi đáp án đúng là `18`.'
-          }
-        ],
-        codeQuality: 'Code ngắn gọn nhưng chưa đối chiếu lại với ví dụ mẫu của đề bài.',
-        studentFeedback:
-          'Em mới chỉ tính cận dưới lý thuyết chứ chưa xét ràng buộc chia đoạn nguyên vẹn liên tiếp. Em hãy thử tay lại với Ví dụ 2 (`K=2`) và tiếp cận bằng chặt nhị phân theo đáp án nhé!',
-        teacherNotes: 'Cần rèn thêm thói quen chạy tay với Sample trước khi nộp.'
+        codeQuality: 'Cài đặt QHĐ rõ ràng, biết dùng long long.',
+        studentFeedback: 'Em làm tốt hướng Quy hoạch động cho 2 Subtask đầu! Hãy thử nhận xét tính đơn điệu của đáp án để chuyển sang chặt nhị phân O(N log S) nhé.',
+        teacherNotes: ''
       }
     }
   ];
 
   return {
     id: 'demo_session_tramsac',
-    name: 'Đội tuyển Tin 11 — Bài TRAMSAC (Dữ liệu mẫu)',
+    name: 'Lớp 11 Chuyên Tin — Bài TRAMSAC (Mẫu)',
     problemId: p.id,
     maxScore: 20,
     problemText,
-    referenceSolution: p.solutionIdea,
+    referenceSolution: 'Chặt nhị phân theo đáp án kết hợp kiểm tra tham lam O(N log S), dùng kiểu long long.',
     simThreshold: 75,
     submissions,
     similarityPairs: [],
     classSummaryMarkdown:
-      '### 1. Đánh giá tổng quan\n' +
-      '- Trong 6 học sinh làm bài `TRAMSAC`, có **4/6 em** nhận ra đúng hướng chặt nhị phân kết quả, **1 em** làm Quy hoạch động cho Subtask 1–2 và **1 em** nhầm sang công thức chia đều.\n' +
-      '- Điểm trung bình lớp đạt **13.3/20**.\n\n' +
-      '### 2. Lỗi sai trọng tâm cần chữa trên lớp\n' +
-      '- **Tràn kiểu `int`**: Nhấn mạnh kiểm tra tổng $\\sum a_i \\le 2\\cdot 10^{14}$ phải dùng `long long`.\n' +
-      '- **Định dạng tệp Themis**: Kiểm tra kỹ `TRAMSAC.INP` / `TRAMSAC.OUT` trước khi nộp.'
+      '1. **Tổng quan kết quả lớp**: Đa số học sinh nắm được hướng chặt nhị phân kết quả hoặc quy hoạch động.\n' +
+      '2. **Top lỗi sai cần chữa**: Tràn kiểu `int` khi tính tổng mảng lớn tới `2·10^14`.\n' +
+      '3. **Gợi ý chữa bài**: So sánh độ phức tạp giữa QHĐ `O(N^2 K)` và chặt nhị phân `O(N log S)`.'
   };
 }

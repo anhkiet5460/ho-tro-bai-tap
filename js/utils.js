@@ -1,4 +1,4 @@
-// Common UI, formatting, safe Markdown + KaTeX rendering, and download utilities
+// Minimalist UI helpers, VNOJ tilde (~...~) + dollar ($...$) math rendering, and download utilities
 
 export function uid(prefix = 'id') {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -23,14 +23,62 @@ export function formatDate(isoStr) {
 }
 
 export function slugifyFilename(str) {
-  return String(str || 'export')
+  return (
+    String(str || 'export')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 60) || 'export'
+  );
+}
+
+/**
+ * Ensures problem code starts with "thptdd_" in clean lowercase ASCII
+ */
+export function normalizeVnojCode(rawCode) {
+  let clean = String(rawCode || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .replace(/[^a-zA-Z0-9_-]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 60) || 'export';
+    .replace(/Đ/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '');
+
+  if (clean.startsWith('thptdd_')) {
+    const suffix = clean.slice(7) || 'bai1';
+    return `thptdd_${suffix}`;
+  }
+  clean = clean.replace(/^_+|_+$/g, '') || 'bai1';
+  return `thptdd_${clean}`;
+}
+
+/**
+ * Strips "thptdd_" prefix and uppercases for Themis (.INP / .OUT)
+ */
+export function toThemisCode(vnojCode) {
+  const norm = normalizeVnojCode(vnojCode);
+  const stripped = norm.replace(/^thptdd_/, '').toUpperCase();
+  return stripped || 'BAI1';
+}
+
+/**
+ * Extracts Sample Input/Output pairs directly from a VNOJ Markdown statement
+ */
+export function extractSamplesFromVnojMarkdown(mdText) {
+  const src = String(mdText || '');
+  const samples = [];
+  const regex = /##\s*Sample Input\s*\d*\s*```[^\n]*\n([\s\S]*?)```\s*##\s*Sample Output\s*\d*\s*```[^\n]*\n([\s\S]*?)```/gi;
+  let m;
+  while ((m = regex.exec(src)) !== null) {
+    samples.push({
+      input: m[1].replace(/^\n+|\n+$/g, ''),
+      output: m[2].replace(/^\n+|\n+$/g, '')
+    });
+  }
+  return samples;
 }
 
 export function detectLanguageFromFilename(filename) {
@@ -45,54 +93,69 @@ export function detectLanguageFromFilename(filename) {
     pas: { label: 'Pascal', hljs: 'delphi' },
     pp: { label: 'Pascal', hljs: 'delphi' },
     java: { label: 'Java', hljs: 'java' },
-    js: { label: 'JavaScript', hljs: 'javascript' },
     txt: { label: 'Text', hljs: 'plaintext' }
   };
   return map[ext] || { label: ext.toUpperCase() || 'Code', hljs: 'plaintext' };
 }
 
 /**
- * Safely converts Markdown with LaTeX math ($...$, $$...$$, \(...\), \[...\]) into HTML,
- * protecting math delimiters from Markdown parser (e.g. underscores inside $a_i$).
+ * Converts Markdown containing VNOJ/DMOJ ~...~ inline/display math and $...$ LaTeX into safe HTML,
+ * protecting code blocks and math expressions from Markdown strikethrough/emphasis corruption.
  */
 export function markdownToSafeHtml(markdownText) {
   const src = String(markdownText || '');
   if (!src.trim()) return '';
 
+  const codeBlocks = [];
   const mathTokens = [];
-  const protectMath = (text) => {
-    // Protect display math first, then inline math
-    return text
-      .replace(/\$\$([\s\S]+?)\$\$/g, (m) => {
-        const idx = mathTokens.push(m) - 1;
-        return `@@MATHTOKEN_${idx}@@`;
-      })
-      .replace(/\\\[([\s\S]+?)\\\]/g, (m) => {
-        const idx = mathTokens.push(m) - 1;
-        return `@@MATHTOKEN_${idx}@@`;
-      })
-      .replace(/\\\(([\s\S]+?)\\\)/g, (m) => {
-        const idx = mathTokens.push(m) - 1;
-        return `@@MATHTOKEN_${idx}@@`;
-      })
-      .replace(/(^|[^\\])\$(?!\$)([^\n$]+?)\$(?!\$)/g, (m, pre, inner) => {
-        const idx = mathTokens.push(`$${inner}$`) - 1;
-        return `${pre}@@MATHTOKEN_${idx}@@`;
-      });
-  };
 
-  let protectedText = protectMath(src);
+  // 1. Temporarily protect fenced code blocks ```...``` and inline code `...` so ~ inside code is untouched
+  let step1 = src
+    .replace(/```[\s\S]*?```/g, (m) => {
+      const idx = codeBlocks.push(m) - 1;
+      return `@@CODEBLOCK_${idx}@@`;
+    })
+    .replace(/`[^`\n]+`/g, (m) => {
+      const idx = codeBlocks.push(m) - 1;
+      return `@@CODEBLOCK_${idx}@@`;
+    });
+
+  // 2. Protect math expressions: $$...$$, ~...~ (single tilde VNOJ math, NOT ~~strikethrough~~), and $...$
+  let step2 = step1
+    .replace(/\$\$([\s\S]+?)\$\$/g, (_, inner) => {
+      const idx = mathTokens.push(`$$${inner}$$`) - 1;
+      return `@@MATHTOKEN_${idx}@@`;
+    })
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, inner) => {
+      const idx = mathTokens.push(`\\[${inner}\\]`) - 1;
+      return `@@MATHTOKEN_${idx}@@`;
+    })
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_, inner) => {
+      const idx = mathTokens.push(`\\(${inner}\\)`) - 1;
+      return `@@MATHTOKEN_${idx}@@`;
+    })
+    .replace(/(^|[^~\\])~(?!~)([^\n~]+?)~(?!~)/g, (_, pre, inner) => {
+      const idx = mathTokens.push(`$${inner}$`) - 1;
+      return `${pre}@@MATHTOKEN_${idx}@@`;
+    })
+    .replace(/(^|[^\\])\$(?!\$)([^\n$]+?)\$(?!\$)/g, (_, pre, inner) => {
+      const idx = mathTokens.push(`$${inner}$`) - 1;
+      return `${pre}@@MATHTOKEN_${idx}@@`;
+    });
+
+  // 3. Restore code blocks before Markdown parse so marked renders <pre><code>
+  let readyForMd = step2.replace(/@@CODEBLOCK_(\d+)@@/g, (_, idx) => codeBlocks[Number(idx)] || '');
+
   let html;
   if (window.marked && typeof window.marked.parse === 'function') {
-    html = window.marked.parse(protectedText, { breaks: true, gfm: true });
+    html = window.marked.parse(readyForMd, { breaks: true, gfm: true });
   } else {
-    html = `<p>${escapeHtml(protectedText).replace(/\n/g, '<br>')}</p>`;
+    html = `<p>${escapeHtml(readyForMd).replace(/\n/g, '<br>')}</p>`;
   }
 
-  // Basic script tag sanitization
   html = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
 
-  // Restore protected math tokens (escaped safely for HTML text nodes)
+  // 4. Restore math tokens for KaTeX auto-render
   html = html.replace(/@@MATHTOKEN_(\d+)@@/g, (_, idx) => {
     const raw = mathTokens[Number(idx)] || '';
     return raw.replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -148,22 +211,22 @@ export function downloadText(content, filename, mime = 'text/plain;charset=utf-8
   downloadBlob(blob, filename);
 }
 
-export async function copyToClipboard(text) {
+export async function copyToClipboard(text, label = '') {
+  const str = String(text ?? '');
   try {
-    await navigator.clipboard.writeText(text);
-    showToast('Đã sao chép vào bộ nhớ tạm', 'success');
+    await navigator.clipboard.writeText(str);
   } catch {
     const ta = document.createElement('textarea');
-    ta.value = text;
+    ta.value = str;
     document.body.appendChild(ta);
     ta.select();
     document.execCommand('copy');
     document.body.removeChild(ta);
-    showToast('Đã sao chép vào bộ nhớ tạm', 'success');
   }
+  showToast(label ? `Đã sao chép ${label}` : 'Đã sao chép vào bộ nhớ tạm', 'success');
 }
 
-export function showToast(message, type = 'info', duration = 3200) {
+export function showToast(message, type = 'info', duration = 2800) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
   const el = document.createElement('div');
@@ -172,9 +235,8 @@ export function showToast(message, type = 'info', duration = 3200) {
   container.appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
-    el.style.transform = 'translateY(8px)';
-    el.style.transition = 'all 0.2s ease';
-    setTimeout(() => el.remove(), 220);
+    el.style.transition = 'opacity 0.2s ease';
+    setTimeout(() => el.remove(), 200);
   }, duration);
 }
 

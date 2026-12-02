@@ -1,17 +1,19 @@
-// Unified AI Client (Google Gemini with multimodal Image/PDF & thinkingBudget speed tuning, OpenAI, Custom)
-// Includes robust state-machine JSON repair for LaTeX backslashes (\le, \cdot, \sum...) & C++/Python code escapes.
+// Unified AI Client with JSON LaTeX repair, Gemini 2.5 latency optimization,
+// and exact VNOJ ~...~ 4-field problem normalization + ~10-test default plan.
+
+import { normalizeVnojCode } from './utils.js';
 
 export const MODEL_PRESETS = {
   gemini: [
-    { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash (Nhanh, cân bằng tốt nhất, đọc Ảnh/PDF)' },
-    { value: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite (Siêu nhanh, tối ưu chấm hàng loạt)' },
-    { value: 'gemini-2.0-flash', label: 'gemini-2.0-flash (Ổn định, nhanh)' },
-    { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro (Suy luận thuật toán chuyên sâu)' }
+    { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash (Nhanh, cân bằng, đọc Ảnh/PDF)' },
+    { value: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite (Siêu nhanh)' },
+    { value: 'gemini-2.0-flash', label: 'gemini-2.0-flash (Ổn định)' },
+    { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro (Suy luận sâu)' }
   ],
   openai: [
     { value: 'gpt-4o-mini', label: 'gpt-4o-mini (Nhanh, tiết kiệm)' },
-    { value: 'gpt-4o', label: 'gpt-4o (Chất lượng cao, đọc ảnh)' },
-    { value: 'o3-mini', label: 'o3-mini (Suy luận thuật toán mạnh)' }
+    { value: 'gpt-4o', label: 'gpt-4o (Chất lượng cao)' },
+    { value: 'o3-mini', label: 'o3-mini (Thuật toán mạnh)' }
   ],
   custom: [
     { value: 'deepseek-chat', label: 'deepseek-chat' },
@@ -24,10 +26,6 @@ const LATEX_T_CMDS = /^(times|text|textbf|textit|texttt|to\b|top\b|tau\b|theta\b
 const LATEX_N_CMDS = /^(neq\b|ne\b|notin\b|nabla\b|nu\b|newline\b|neg\b)/;
 const LATEX_R_CMDS = /^(rightarrow\b|Rightarrow\b|right\b|rho\b|rfloor\b|rceil\b|rangle\b)/;
 
-/**
- * State-machine JSON sanitizer that fixes the #1 cause of AI JSON failures in Informatics:
- * unescaped LaTeX backslashes (\le, \ge, \cdot, \sum, \frac, \times, \neq...) and raw newlines/tabs in strings.
- */
 export function repairJsonString(input) {
   let s = String(input || '').trim();
   let out = '';
@@ -35,14 +33,12 @@ export function repairJsonString(input) {
 
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
-
     if (!inString) {
       if (ch === '"') inString = true;
       out += ch;
       continue;
     }
 
-    // Inside JSON string
     if (ch === '"') {
       inString = false;
       out += ch;
@@ -55,15 +51,11 @@ export function repairJsonString(input) {
         out += '\\\\';
         continue;
       }
-
-      // Already-valid structural escapes: \" \\ \/
       if (next === '"' || next === '\\' || next === '/') {
         out += '\\' + next;
         i++;
         continue;
       }
-
-      // Unicode escape \uXXXX — keep only if followed by 4 hex digits
       if (next === 'u') {
         const hex = s.slice(i + 2, i + 6);
         if (/^[0-9a-fA-F]{4}$/.test(hex)) {
@@ -76,10 +68,8 @@ export function repairJsonString(input) {
         continue;
       }
 
-      // Ambiguous escapes (\b, \f, \t, \n, \r) that might actually be unescaped LaTeX commands
       const rest = s.slice(i + 1);
       if ((next === 'f' || next === 'b') && /^[fb][a-zA-Z]/.test(rest)) {
-        // e.g. \frac, \forall, \beta, \bmod, \binom, \begin
         out += '\\\\' + next;
         i++;
         continue;
@@ -99,37 +89,26 @@ export function repairJsonString(input) {
         i++;
         continue;
       }
-
-      // Valid JSON control escapes
       if (next === 'n' || next === 'r' || next === 't' || next === 'b' || next === 'f') {
         out += '\\' + next;
         i++;
         continue;
       }
 
-      // ANY OTHER ESCAPE (\le, \ge, \cdot, \sum, \log, \dots, \_, \{, \}, \(, \), \', ...)
-      // Invalid in JSON -> double-escape it so JSON.parse succeeds AND LaTeX stays intact!
+      // Invalid escape (e.g. \le, \ge, \cdot, \%, \sum, \_, \{, \', ...)
       out += '\\\\' + next;
       i++;
       continue;
     }
 
-    // Raw unescaped control characters inside strings
     const code = ch.charCodeAt(0);
-    if (ch === '\n') {
-      out += '\\n';
-    } else if (ch === '\r') {
+    if (ch === '\n') out += '\\n';
+    else if (ch === '\r') {
       if (s[i + 1] !== '\n') out += '\\r';
-    } else if (ch === '\t') {
-      out += '\\t';
-    } else if (code < 0x20) {
-      // Strip stray control char
-    } else {
-      out += ch;
-    }
+    } else if (ch === '\t') out += '\\t';
+    else if (code >= 0x20) out += ch;
   }
 
-  // Strip trailing commas outside strings safely
   return stripTrailingCommasOutsideStrings(out);
 }
 
@@ -152,12 +131,9 @@ function stripTrailingCommasOutsideStrings(str) {
       continue;
     }
     if (ch === ',') {
-      // Look ahead past whitespace for } or ]
       let j = i + 1;
       while (j < str.length && /\s/.test(str[j])) j++;
-      if (str[j] === '}' || str[j] === ']') {
-        continue; // drop trailing comma
-      }
+      if (str[j] === '}' || str[j] === ']') continue;
     }
     out += ch;
   }
@@ -169,7 +145,6 @@ function sliceOutermostJson(text) {
   const lastObj = text.lastIndexOf('}');
   const firstArr = text.indexOf('[');
   const lastArr = text.lastIndexOf(']');
-
   if (firstObj !== -1 && (firstArr === -1 || firstObj < firstArr) && lastObj > firstObj) {
     return text.slice(firstObj, lastObj + 1);
   }
@@ -187,24 +162,18 @@ export function extractJsonFromText(rawText) {
   const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   if (fenceMatch) cleaned = fenceMatch[1].trim();
 
-  // Attempt 1: fast path native parse
   try {
     return JSON.parse(cleaned);
   } catch (_) {}
 
-  // Attempt 2: repair LaTeX/code escapes & control chars directly
-  const repairedFull = repairJsonString(cleaned);
   try {
-    return JSON.parse(repairedFull);
+    return JSON.parse(repairJsonString(cleaned));
   } catch (_) {}
 
-  // Attempt 3: extract outermost { ... } or [ ... ] then repair
-  const sliced = sliceOutermostJson(cleaned);
-  const repairedSliced = repairJsonString(sliced);
   try {
-    return JSON.parse(repairedSliced);
+    return JSON.parse(repairJsonString(sliceOutermostJson(cleaned)));
   } catch (finalErr) {
-    throw new Error(`Không thể phân tích JSON từ AI (${finalErr.message}). Hãy thử chạy lại.`);
+    throw new Error(`Không thể phân tích JSON từ AI (${finalErr.message}). Hãy thử lại.`);
   }
 }
 
@@ -226,16 +195,9 @@ function formatApiError(status, bodyText, provider) {
   } catch {
     detail = (bodyText || '').slice(0, 220);
   }
-
-  if (status === 401 || status === 403) {
-    return `API Key không hợp lệ hoặc không có quyền truy cập (${status}). Kiểm tra lại trong Cài đặt. ${detail}`;
-  }
-  if (status === 404) {
-    return `Không tìm thấy model đã chọn (${status}). Hãy kiểm tra tên Model trong Cài đặt. ${detail}`;
-  }
-  if (status === 429) {
-    return `Vượt giới hạn tốc độ API (429). Đợi vài giây hoặc chuyển sang gemini-2.5-flash-lite. ${detail}`;
-  }
+  if (status === 401 || status === 403) return `API Key không hợp lệ (${status}). Kiểm tra lại trong Cài đặt. ${detail}`;
+  if (status === 404) return `Không tìm thấy model (${status}). Kiểm tra tên Model trong Cài đặt. ${detail}`;
+  if (status === 429) return `Vượt giới hạn tốc độ API (429). Đợi vài giây hoặc dùng gemini-2.5-flash-lite. ${detail}`;
   return `Lỗi kết nối ${provider.toUpperCase()} (${status}): ${detail || 'Không xác định'}`;
 }
 
@@ -245,24 +207,19 @@ function buildGeminiGenerationConfig({ model, temperature, expectJson, thinkingB
     maxOutputTokens: maxOutputTokens || 8192,
     ...(expectJson ? { responseMimeType: 'application/json' } : {})
   };
-
-  // Apply thinkingBudget ONLY on Gemini 2.5 Flash family to dramatically cut latency (25s -> 2-4s)
   if (thinkingBudget !== null && thinkingBudget !== undefined && /^gemini-2\.5-flash/i.test(model)) {
     cfg.thinkingConfig = { thinkingBudget };
   }
   return cfg;
 }
 
-/**
- * Unified AI invocation with automatic retry on transient JSON parse glitches or unsupported thinkingConfig.
- */
 export async function callAI({
   settings,
   systemPrompt,
   userPrompt,
   mediaAttachment = null,
   expectJson = true,
-  temperature = 0.3,
+  temperature = 0.25,
   thinkingBudget = 0,
   maxOutputTokens = 8192,
   signal = null
@@ -271,21 +228,15 @@ export async function callAI({
   const apiKey = (settings?.apiKey || '').trim();
   const model = (settings?.model || '').trim();
 
-  if (!apiKey) {
-    throw new Error('Chưa cấu hình API Key. Hãy vào mục "Cài đặt" để nhập API Key của bạn.');
-  }
-  if (!model) {
-    throw new Error('Chưa chọn tên Model AI trong phần Cài đặt.');
-  }
+  if (!apiKey) throw new Error('Chưa có API Key. Hãy mở mục "Cài đặt" để nhập API Key của bạn.');
+  if (!model) throw new Error('Chưa chọn Model AI trong phần Cài đặt.');
 
   const invokeOnce = async (allowThinkingCfg = true) => {
     if (provider === 'gemini') {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const userParts = [];
       if (mediaAttachment?.base64Data) {
-        userParts.push({
-          inlineData: { mimeType: mediaAttachment.mimeType, data: mediaAttachment.base64Data }
-        });
+        userParts.push({ inlineData: { mimeType: mediaAttachment.mimeType, data: mediaAttachment.base64Data } });
       }
       userParts.push({ text: userPrompt });
 
@@ -310,7 +261,6 @@ export async function callAI({
 
       if (!res.ok) {
         const errText = await res.text();
-        // Auto-fallback if a specific model rejects thinkingConfig
         if (allowThinkingCfg && res.status === 400 && /thinking/i.test(errText)) {
           return invokeOnce(false);
         }
@@ -321,28 +271,19 @@ export async function callAI({
 
       const data = await res.json();
       const parts = data?.candidates?.[0]?.content?.parts || [];
-      // Filter out internal thought parts if present
-      const text = parts
-        .filter((p) => !p.thought && typeof p.text === 'string')
-        .map((p) => p.text)
-        .join('');
+      const text = parts.filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('');
       if (!text) {
-        throw new Error(`Gemini không trả về nội dung (lý do: ${data?.candidates?.[0]?.finishReason || 'EMPTY'}).`);
+        throw new Error(`Gemini không trả về nội dung (${data?.candidates?.[0]?.finishReason || 'EMPTY'}).`);
       }
       return expectJson ? extractJsonFromText(text) : text;
     }
 
-    // OpenAI or OpenAI-compatible
     if (mediaAttachment?.mimeType === 'application/pdf') {
-      throw new Error('Đọc trực tiếp tệp PDF hỗ trợ tốt nhất với Google Gemini API. Với OpenAI, hãy chụp ảnh hoặc dùng .docx/.txt.');
+      throw new Error('Đọc trực tiếp PDF hỗ trợ tốt nhất với Google Gemini API. Với OpenAI, hãy dùng ảnh hoặc .docx/.txt.');
     }
 
-    const baseUrl =
-      provider === 'custom'
-        ? (settings.customBaseUrl || '').replace(/\/+$/, '')
-        : 'https://api.openai.com/v1';
-
-    if (!baseUrl) throw new Error('Vui lòng nhập Endpoint Base URL cho nhà cung cấp tùy chỉnh.');
+    const baseUrl = provider === 'custom' ? (settings.customBaseUrl || '').replace(/\/+$/, '') : 'https://api.openai.com/v1';
+    if (!baseUrl) throw new Error('Vui lòng nhập Endpoint Base URL.');
     const endpoint = baseUrl.endsWith('/chat/completions') ? baseUrl : `${baseUrl}/chat/completions`;
     const isReasoningModel = /^o[134]/i.test(model);
 
@@ -365,10 +306,7 @@ export async function callAI({
 
     const res = await fetch(endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`
-      },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify(body),
       signal
     });
@@ -378,14 +316,12 @@ export async function callAI({
       err.httpStatus = res.status;
       throw err;
     }
-
     const data = await res.json();
     const text = data?.choices?.[0]?.message?.content || '';
     if (!text) throw new Error('API không trả về nội dung.');
     return expectJson ? extractJsonFromText(text) : text;
   };
 
-  // Execute with 1 smart retry if JSON parse fails unexpectedly
   try {
     return await invokeOnce(true);
   } catch (err) {
@@ -402,7 +338,7 @@ export async function callAI({
 export async function testConnection(settings) {
   const text = await callAI({
     settings,
-    systemPrompt: 'Chỉ trả lời ngắn gọn: OK.',
+    systemPrompt: 'Chỉ trả lời: OK.',
     userPrompt: 'Ping',
     expectJson: false,
     temperature: 0,
@@ -413,50 +349,62 @@ export async function testConnection(settings) {
 }
 
 // =========================================================================
-// STEP 1 -> STEP 2: Recognize & Standardize Problem into VNOJ Format
+// STEP 1: Normalize Problem into Exact 4 VNOJ Fields (thptdd_ + ~...~ Math)
 // =========================================================================
 export async function normalizeProblemToVnojWithAI(params, settings) {
-  const isCreateNew = params.mode === 'create';
-  const systemPrompt = `Bạn là chuyên gia biên tập đề thi VNOJ (DMOJ Việt Nam) & bồi dưỡng HSG Tin học.
-Nhiệm vụ: ${
-    isCreateNew
-      ? 'sáng tác bài tập thuật toán chất lượng cao từ ý tưởng của giáo viên'
-      : 'nhận diện đầy đủ nội dung đề gốc (văn bản/Word/ảnh/PDF) và chuẩn hóa sang định dạng chuẩn VNOJ'
-  }.
+  const systemPrompt = `Bạn là chuyên gia biên tập đề bài trên hệ thống VNOJ / DMOJ.
+Nhiệm vụ: Nhận diện đề bài hoặc phát triển từ ý tưởng của giáo viên, chuẩn hóa thành ĐÚNG 4 nội dung chuẩn VNOJ kèm lời giải Python 3 tham chiếu.
 
-QUY TẮC:
-1. Trả về DUY NHẤT 1 JSON hợp lệ. Mọi dấu \\ trong LaTeX và code PHẢI viết thành \\\\ trong chuỗi JSON.
-2. Công thức toán viết bằng LaTeX $...$ (VD: $1 \\\\le N \\\\le 10^5$, $a_i$).
-3. Subtasks có tổng điểm đúng bằng ${params.maxScore}. Ví dụ mẫu chính xác 100% kèm giải thích ngắn gọn.
-4. Viết ngắn gọn, chính xác 2 lời giải chuẩn stdin/stdout: "solutionCodeCpp" (C++17) và "solutionCodePy" (Python 3 nhanh, đúng 100% ví dụ).`;
+QUY TẮC FORMAT BẮT BUỘC:
+1. "code": bắt đầu bằng "thptdd_" viết thường liền không dấu (ví dụ: "thptdd_tongab", "thptdd_tramsac").
+2. "title": Tên bài toán tiếng Việt ngắn gọn, rõ ràng.
+3. "categories": Dạng bài tập; nếu thuộc nhiều dạng thì cách nhau bởi dấu " | " (ví dụ: "Tìm kiếm nhị phân | Tham lam").
+4. "content": Toàn bộ nội dung bài toán viết trong 1 chuỗi Markdown duy nhất, dùng dấu ngã ~...~ bao quanh mọi số liệu, biến số và công thức LaTeX (KHÔNG dùng $...$), tuân thủ CHÍNH XÁC mẫu cấu trúc sau:
 
-  const userPrompt = `Chế độ: ${isCreateNew ? 'Tạo mới từ ý tưởng' : 'Chuẩn hóa đề gốc → VNOJ'}
-Cấp độ: ${params.level} | Thang điểm: ${params.maxScore}
-Ghi chú: ${params.extraNotes || 'Không có'}
+Cho ~2~ số nguyên ~A~ và ~B~. Hãy tính ~A + B~.
 
-=== NGUỒN ĐỀ ===
-${params.rawInput || '(Đọc trực tiếp nội dung và công thức trong tệp đính kèm)'}
+## Input
 
-Trả về JSON schema:
+Gồm ~1~ dòng chứa ~2~ số nguyên ~A~ và ~B~ ~(1 \\\\le A, B \\\\le 1000)~, cách bởi ~1~ dấu cách.
+
+## Output
+
+Ghi ra tổng ~A + B~.
+
+## Sample Input 
+\`\`\`
+3 4
+\`\`\`
+
+## Sample Output 
+\`\`\`
+7
+\`\`\`
+
+## Subtask
+- ~30\\\\%~ số test có ~A \\\\le 100~
+- ~30\\\\%~ số test tiếp theo có ~A \\\\le 500~
+- ~40\\\\%~ số test còn lại không có điều kiện gì thêm
+
+## Note
+
+Gợi ý / Giải thích ví dụ...
+
+5. Kèm "solutionCodePy" (Python 3 chuẩn đọc sys.stdin, ghi print stdout, chạy nhanh và khớp 100% Sample) và "solutionCodeCpp" (C++17 chuẩn stdin/stdout).
+6. Trong chuỗi JSON, mọi ký tự \\ phải nhân đôi thành \\\\.`;
+
+  const userPrompt = `Nguồn đề bài / Ý tưởng:
+${params.rawInput || '(Đọc trực tiếp toàn bộ nội dung và công thức toán trong tệp ảnh / PDF đính kèm)'}
+${params.extraNotes ? `\nGhi chú thêm: ${params.extraNotes}` : ''}
+
+Trả về JSON duy nhất đúng schema:
 {
-  "code": "MABAI",
-  "title": "Tên bài tiếng Việt",
-  "level": "${params.level}",
-  "topics": ["Chuyên đề"],
-  "timeLimit": "1.0 giây",
-  "memoryLimit": "256 MB",
-  "maxScore": ${params.maxScore},
-  "statement": "Mô tả bài toán chuẩn VNOJ (Markdown + $LaTeX$)",
-  "inputFormat": "Mô tả dữ liệu vào",
-  "outputFormat": "Mô tả dữ liệu ra",
-  "constraints": "Giới hạn chung",
-  "subtasks": [{ "name": "Subtask 1", "score": 6, "constraint": "..." }],
-  "samples": [{ "input": "...", "output": "...", "explanation": "..." }],
-  "solutionIdea": "Ý tưởng thuật toán ngắn gọn theo từng subtask",
-  "timeComplexity": "$O(...)$",
-  "spaceComplexity": "$O(...)$",
-  "solutionCodeCpp": "Code C++17 (stdin/stdout)",
-  "solutionCodePy": "Code Python 3 (stdin/stdout)"
+  "code": "thptdd_tenbai",
+  "title": "Tên bài toán",
+  "categories": "Dạng 1 | Dạng 2",
+  "content": "Nội dung bài toán chuẩn mẫu VNOJ dùng ~...~ cho công thức toán",
+  "solutionCodePy": "Mã nguồn Python 3 đọc stdin ghi stdout",
+  "solutionCodeCpp": "Mã nguồn C++17 đọc stdin ghi stdout"
 }`;
 
   const result = await callAI({
@@ -465,57 +413,62 @@ Trả về JSON schema:
     userPrompt,
     mediaAttachment: params.mediaAttachment || null,
     expectJson: true,
-    temperature: isCreateNew ? 0.4 : 0.15,
+    temperature: 0.2,
     thinkingBudget: 512,
     maxOutputTokens: 8192
   });
 
-  if (!result || !result.title || !result.statement) {
-    throw new Error('AI trả về dữ liệu bài tập chưa đầy đủ. Vui lòng thử lại.');
+  if (!result || !result.content) {
+    throw new Error('AI chưa trả về đầy đủ nội dung chuẩn hóa. Vui lòng thử lại.');
   }
 
   return {
-    code: String(result.code || 'BAI1').toUpperCase().replace(/[^A-Z0-9_]/g, '') || 'BAI1',
-    title: result.title || 'Bài tập chuyên Tin',
-    level: result.level || params.level,
-    topics: Array.isArray(result.topics) ? result.topics : [],
-    timeLimit: result.timeLimit || '1.0 giây',
-    memoryLimit: result.memoryLimit || '256 MB',
-    maxScore: Number(result.maxScore) || Number(params.maxScore) || 20,
-    statement: result.statement || '',
-    inputFormat: result.inputFormat || '',
-    outputFormat: result.outputFormat || '',
-    constraints: result.constraints || '',
-    subtasks: Array.isArray(result.subtasks) ? result.subtasks : [],
-    samples: Array.isArray(result.samples) ? result.samples : [],
-    solutionIdea: result.solutionIdea || '',
-    timeComplexity: result.timeComplexity || '',
-    spaceComplexity: result.spaceComplexity || '',
-    solutionCodeCpp: result.solutionCodeCpp || result.solutionCode || '',
-    solutionCodePy: result.solutionCodePy || ''
+    code: normalizeVnojCode(result.code || 'thptdd_bai1'),
+    title: String(result.title || 'Bài toán mới').trim(),
+    categories: Array.isArray(result.categories)
+      ? result.categories.join(' | ')
+      : String(result.categories || 'Cơ bản').trim(),
+    content: String(result.content || '').trim(),
+    solutionCodePy: String(result.solutionCodePy || '').trim(),
+    solutionCodeCpp: String(result.solutionCodeCpp || '').trim()
   };
 }
 
 // =========================================================================
-// STEP 2 -> STEP 3: Propose Editable Test Case Plan Table (Fast, thinking=0)
+// STEP 2: Propose Compact ~10-Test Plan Matching Subtasks in Content
 // =========================================================================
 export async function proposeTestPlanWithAI(problem, settings) {
-  const systemPrompt = `Bạn là chuyên gia thiết kế bộ test VNOJ & Themis.
-Thiết kế BẢNG KẾ HOẠCH TEST CASE ngắn gọn, khoa học (tổng 12–24 test), phủ hết mọi Subtask của bài, có sample, biên nhỏ, đặc biệt/tràn số, chống tham lam, ngẫu nhiên và giới hạn lớn.
-Trả về DUY NHẤT JSON hợp lệ (dùng ký hiệu Unicode ≤, ≥ thay cho LaTeX trong bảng này).
-"type" chỉ dùng: "sample", "edge_min", "edge_special", "random", "anti_greedy", "max_constraint".`;
+  const systemPrompt = `Bạn là chuyên gia thiết kế bộ test chấm thi lập trình VNOJ & Themis.
+Dựa trên đề bài (đặc biệt là mục ## Input, ## Sample Input và tỉ lệ % ở mục ## Subtask), hãy lập BẢNG MÔ TẢ CÁC TEST CASE gọn nhẹ với TỔNG SỐ LƯỢNG KHOẢNG 10 TEST (chia khớp tỉ lệ % các Subtask trong đề, tổng điểm toàn bài = 100 hoặc 20 tùy chuẩn, mặc định thang 100 theo % Subtask).
+- Trả về DUY NHẤT JSON hợp lệ (dùng ký hiệu Unicode ≤, ≥ thay cho backslash LaTeX trong bảng).
+- "type" chỉ chọn trong: "sample", "edge_min", "edge_special", "random", "anti_greedy", "max_constraint".`;
 
-  const userPrompt = `Bài: ${problem.code} — ${problem.title} (${problem.maxScore}đ)
-Input: ${problem.inputFormat}
-Constraints: ${problem.constraints}
-Subtasks: ${JSON.stringify(problem.subtasks || [])}
-Số ví dụ mẫu: ${(problem.samples || []).length}
+  const userPrompt = `Mã bài: ${problem.code} — ${problem.title}
+Dạng bài: ${problem.categories}
 
-JSON schema:
+Nội dung đề bài:
+${problem.content}
+
+Trả về JSON với tổng số lượng các dòng "count" cộng lại khoảng 10 test:
 {
-  "notes": "Chiến lược thiết kế test (1-2 câu)",
+  "notes": "Tóm tắt ngắn phân bổ bộ test",
   "testPlan": [
-    { "group": "Subtask 1", "points": 6, "type": "sample", "count": 2, "params": "Lấy từ ví dụ mẫu", "description": "Kiểm tra cơ bản" }
+    {
+      "group": "Subtask 1 (30%)",
+      "points": 30,
+      "type": "sample",
+      "count": 1,
+      "params": "Lấy từ Sample Input",
+      "description": "Test ví dụ mẫu đề bài"
+    },
+    {
+      "group": "Subtask 1 (30%)",
+      "points": 30,
+      "type": "random",
+      "count": 2,
+      "params": "A, B <= 100",
+      "description": "Test biên nhỏ và ngẫu nhiên Subtask 1"
+    }
   ]
 }`;
 
@@ -526,11 +479,11 @@ JSON schema:
     expectJson: true,
     temperature: 0.25,
     thinkingBudget: 0,
-    maxOutputTokens: 4096
+    maxOutputTokens: 3072
   });
 
   if (!result || !Array.isArray(result.testPlan) || !result.testPlan.length) {
-    throw new Error('AI chưa trả về bảng kế hoạch test hợp lệ. Hãy thử lại.');
+    throw new Error('AI chưa trả về bảng mô tả test case hợp lệ. Hãy thử lại.');
   }
 
   return {
@@ -547,23 +500,23 @@ JSON schema:
 }
 
 // =========================================================================
-// STEP 3 -> STEP 4: Generate Python Input Generator (Raw Code Block — Zero JSON Escape Issues!)
+// STEP 3: Generate Python Input Generator Script (Raw Code Block)
 // =========================================================================
 export async function generateTestScriptWithAI(problem, testPlan, settings) {
   const systemPrompt = `Bạn là kỹ sư viết Python Test Generator cho VNOJ & Themis.
 Viết MỘT script Python 3 chuẩn (chỉ dùng stdlib: random, math, string...) định nghĩa ĐÚNG hàm:
 def generate_input(case_type: str, params: str, index_in_row: int, rng) -> str:
-Trả về duy nhất 1 khối mã \`\`\`python ... \`\`\` hoàn chỉnh, chạy cực nhanh (dùng list comprehension & ' '.join), bám sát từng dòng trong bảng kế hoạch test, luôn trả về chuỗi kết thúc bằng '\\n'.`;
+- Bám sát định dạng mục ## Input và ## Sample Input của đề bài.
+- Xử lý chính xác các giới hạn trong từng dòng của bảng mô tả testPlan.
+- Chạy nhanh (< 0.5s mỗi test trong trình duyệt; nếu đề bài có giới hạn cực lớn tới 10^5..10^6 thì giới hạn kích thước mảng sinh trên trình duyệt tối đa khoảng 30000 phần tử cho max_constraint để đóng gói ZIP tức thì).
+- Trả về duy nhất 1 khối mã \`\`\`python ... \`\`\`, chuỗi trả về luôn kết thúc bằng '\\n'.`;
 
   const userPrompt = `Bài: ${problem.code} — ${problem.title}
-Định dạng Input:
-${problem.inputFormat}
-Ràng buộc:
-${problem.constraints}
-Ví dụ Input mẫu:
-${(problem.samples || []).map((s, i) => `# Sample ${i + 1}\n${s.input}`).join('\n')}
 
-Bảng kế hoạch test đã duyệt:
+Nội dung đề bài:
+${problem.content}
+
+Bảng mô tả Test Case giáo viên đã chốt:
 ${JSON.stringify(testPlan, null, 2)}`;
 
   const rawText = await callAI({
@@ -578,13 +531,13 @@ ${JSON.stringify(testPlan, null, 2)}`;
 
   const code = extractCodeFromMarkdown(rawText, 'python');
   if (!code || !code.includes('def generate_input')) {
-    throw new Error('Script AI sinh ra thiếu hàm generate_input(...). Hãy bấm "AI viết lại Script".');
+    throw new Error('Script AI sinh ra thiếu hàm generate_input(...). Vui lòng thử lại.');
   }
   return code;
 }
 
 // =========================================================================
-// FEATURE 2: Fast Batch Student Analysis (thinkingBudget = 0 -> ~2-4s/student!)
+// BATCH GRADING: Fast Student Submission Analysis & Class Summary
 // =========================================================================
 export async function analyzeSubmissionWithAI(
   { problemText, referenceSolution, maxScore, feedbackStyle, submission },
@@ -598,25 +551,21 @@ export async function analyzeSubmissionWithAI(
       ? 'Rất ngắn gọn (1–2 câu).'
       : 'Khích lệ điểm làm được và chỉ rõ 1–2 điểm cần sửa.';
 
-  const systemPrompt = `Bạn là giáo viên đội tuyển HSG Tin học. Phân tích chính xác bài làm học sinh theo thang ${maxScore} điểm.
+  const systemPrompt = `Bạn là giáo viên đội tuyển HSG Tin học. Phân tích bài làm học sinh theo thang ${maxScore} điểm.
 QUY TẮC:
-1. Trả về DUY NHẤT JSON hợp lệ, súc tích.
-2. Trong văn bản nhận xét, dùng ký hiệu toán Unicode (≤, ≥, ×, ·, O(N log N), 10^9) thay vì backslash LaTeX để hiển thị sạch.
-3. Soi kỹ bẫy chuyên Tin: tràn kiểu int (32-bit), thiếu kích thước mảng, edge cases, sai tên file INP/OUT, TLE.`;
+1. Trả về DUY NHẤT JSON hợp lệ, ngắn gọn.
+2. Dùng ký hiệu toán Unicode (≤, ≥, ×, ·, O(N log N), 10^9) thay vì backslash LaTeX.
+3. Soi kỹ lỗi tràn kiểu int (32-bit), thiếu kích thước mảng, edge cases, sai tên tệp INP/OUT, TLE.`;
 
-  const codeTrimmed = (submission.code || '').slice(0, 14000);
-  const probTrimmed = (problemText || '').slice(0, 3500);
-  const refTrimmed = (referenceSolution || '').slice(0, 1500);
+  const userPrompt = `Đề bài:\n${(problemText || '').slice(0, 3500)}
+${referenceSolution ? `\nLưu ý chấm:\n${referenceSolution.slice(0, 1500)}` : ''}
 
-  const userPrompt = `Đề bài:\n${probTrimmed}
-${refTrimmed ? `\nLưu ý chấm:\n${refTrimmed}` : ''}
-
-Học sinh: ${submission.studentName} | File: ${submission.fileName} (${submission.language}) | Thang: ${maxScore}
-Phong cách nhận xét: ${styleDesc}
+Học sinh: ${submission.studentName} | Tệp: ${submission.fileName} (${submission.language}) | Thang: ${maxScore}
+Phong cách: ${styleDesc}
 
 Mã nguồn:
 \`\`\`
-${codeTrimmed}
+${(submission.code || '').slice(0, 14000)}
 \`\`\`
 
 JSON schema:
@@ -645,7 +594,6 @@ JSON schema:
   });
 
   const clampedScore = Math.max(0, Math.min(Number(maxScore) || 20, Number(result.score) || 0));
-
   return {
     score: Math.round(clampedScore * 10) / 10,
     level: result.level || 'Đúng một phần',
@@ -671,22 +619,10 @@ export async function generateClassSummaryWithAI({ sessionName, problemText, max
       loi: (r.analysis.errors || []).map((e) => `${e.type}: ${e.detail}`)
     }));
 
-  const systemPrompt = `Bạn là giáo viên chuyên Tin. Tổng hợp ngắn gọn, thực tế kết quả cả lớp và gợi ý chữa bài bằng Markdown tiếng Việt.`;
-
-  const userPrompt = `Đợt chấm: ${sessionName} (Thang ${maxScore}) | Cảnh báo trùng lặp: ${similarityPairs.length} cặp
-Đề tóm tắt: ${problemText.slice(0, 1200)}
-Kết quả lớp:
-${JSON.stringify(compactList).slice(0, 14000)}
-
-Viết 3 mục ngắn:
-1. **Tổng quan kết quả lớp**
-2. **Top lỗi sai trọng tâm cần chữa**
-3. **Gợi ý kế hoạch chữa bài trên lớp**`;
-
   return callAI({
     settings,
-    systemPrompt,
-    userPrompt,
+    systemPrompt: 'Bạn là giáo viên chuyên Tin. Tổng hợp ngắn gọn kết quả cả lớp và gợi ý chữa bài bằng Markdown tiếng Việt.',
+    userPrompt: `Đợt chấm: ${sessionName} (Thang ${maxScore}) | Cảnh báo trùng lặp: ${similarityPairs.length} cặp\nĐề: ${problemText.slice(0, 1200)}\nKết quả:\n${JSON.stringify(compactList).slice(0, 14000)}\n\nViết 3 mục ngắn:\n1. **Tổng quan kết quả lớp**\n2. **Top lỗi sai trọng tâm cần chữa**\n3. **Gợi ý chữa bài trên lớp**`,
     expectJson: false,
     temperature: 0.35,
     thinkingBudget: 0,
