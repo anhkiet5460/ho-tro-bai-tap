@@ -7,7 +7,7 @@ import {
   generateTestScriptWithAI,
   normalizeProblemToVnojWithAI,
   proposeTestPlanWithAI
-} from './ai.js';
+} from './ai.js?v=4';
 import { parseProblemSourceFile } from './docParser.js';
 import {
   exportProblemToDocx,

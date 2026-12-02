@@ -1,6 +1,6 @@
 // Minimalist Batch Student Code Analyzer & Beautiful PDF/Word Feedback Card Exporter
 
-import { analyzeSubmissionWithAI, generateClassSummaryWithAI } from './ai.js';
+import { analyzeSubmissionWithAI, generateClassSummaryWithAI } from './ai.js?v=4';
 import {
   exportSessionToDocx,
   exportSessionToExcel,

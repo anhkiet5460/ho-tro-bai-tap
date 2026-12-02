@@ -164,6 +164,9 @@ export function extractJsonFromText(rawText) {
   // (Otherwise inner ``` blocks inside "content" Sample Input/Output would be wrongly extracted!)
   if (cleaned.startsWith('```')) {
     cleaned = cleaned.replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?\s*```\s*$/i, '').trim();
+  } else if (!cleaned.startsWith('{') && !cleaned.startsWith('[')) {
+    const outerJsonFence = cleaned.match(/```json\s*\n([\s\S]*?)\n```\s*$/i);
+    if (outerJsonFence) cleaned = outerJsonFence[1].trim();
   }
 
   try {

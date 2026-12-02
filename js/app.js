@@ -1,6 +1,6 @@
 // Minimalist App Controller (Top Nav, Unified Archive, Settings & Demo Loader)
 
-import { MODEL_PRESETS, testConnection } from './ai.js';
+import { MODEL_PRESETS, testConnection } from './ai.js?v=4';
 import {
   applyAnalyzerDefaults,
   initAnalyzerModule,
