@@ -324,7 +324,12 @@ async function idbPut(store, item) {
     const idx = list.findIndex((x) => x.id === payload.id);
     if (idx >= 0) list[idx] = payload;
     else list.unshift(payload);
-    localStorage.setItem(`fb_${store}`, JSON.stringify(list));
+    try {
+      localStorage.setItem(`fb_${store}`, JSON.stringify(list));
+    } catch {
+      const slim = list.map((x) => (x?.problemMedia ? { ...x, problemMedia: [] } : x));
+      try { localStorage.setItem(`fb_${store}`, JSON.stringify(slim)); } catch (_) {}
+    }
     return payload;
   }
 }
@@ -1087,6 +1092,7 @@ async function callAI({
   systemPrompt,
   userPrompt,
   mediaAttachment = null,
+  mediaAttachments = [],
   expectJson = true,
   responseSchema = null,
   temperature = 0.2,
@@ -1101,17 +1107,21 @@ async function callAI({
   if (!apiKey) throw new Error('Chưa có API Key. Hãy bấm nút "CÀI ĐẶT" ở góc trên để nhập API Key.');
   if (!model) throw new Error('Chưa chọn Model AI trong phần Cài đặt.');
 
-  const invokeGemini = async (useSchema = true, useThinking = true) => {
+  const mediaList = [
+    ...(Array.isArray(mediaAttachments) ? mediaAttachments : []),
+    ...(mediaAttachment ? [mediaAttachment] : [])
+  ].filter((m) => m?.base64Data);
+
+  const invokeGemini = async (useSchema = true, useThinking = true, tokenLimit = maxOutputTokens) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const userParts = [];
-    if (mediaAttachment?.base64Data) {
-      userParts.push({ inlineData: { mimeType: mediaAttachment.mimeType, data: mediaAttachment.base64Data } });
-    }
+    const userParts = mediaList.map((m) => ({
+      inlineData: { mimeType: m.mimeType, data: m.base64Data }
+    }));
     userParts.push({ text: userPrompt });
 
     const generationConfig = {
       temperature,
-      maxOutputTokens,
+      maxOutputTokens: tokenLimit,
       ...(expectJson ? { responseMimeType: 'application/json' } : {}),
       ...(expectJson && useSchema && responseSchema ? { responseSchema } : {})
     };
@@ -1133,10 +1143,10 @@ async function callAI({
     if (!res.ok) {
       const errText = await res.text();
       if (res.status === 400 && useThinking && /thinking/i.test(errText)) {
-        return invokeGemini(useSchema, false);
+        return invokeGemini(useSchema, false, tokenLimit);
       }
       if (res.status === 400 && useSchema && responseSchema && /schema|response_schema/i.test(errText)) {
-        return invokeGemini(false, useThinking);
+        return invokeGemini(false, useThinking, tokenLimit);
       }
       const err = new Error(formatApiError(res.status, errText, 'gemini'));
       err.httpStatus = res.status;
@@ -1144,16 +1154,33 @@ async function callAI({
     }
 
     const data = await res.json();
+    const finishReason = data?.candidates?.[0]?.finishReason || '';
     const parts = data?.candidates?.[0]?.content?.parts || [];
     const text = parts.filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('');
     if (!text) {
-      throw new Error(`AI không trả về nội dung (${data?.candidates?.[0]?.finishReason || 'EMPTY'}).`);
+      const emptyErr = new Error(
+        finishReason === 'MAX_TOKENS'
+          ? 'AI thiếu token đầu ra (MAX_TOKENS). Hãy bấm nút "↻ Chấm lại" ở bài này.'
+          : `AI không trả về nội dung (${finishReason || 'EMPTY'}).`
+      );
+      if (finishReason === 'MAX_TOKENS') emptyErr.isMaxTokens = true;
+      throw emptyErr;
     }
-    return expectJson ? extractJsonFromText(text) : text;
+    if (!expectJson) return text;
+    try {
+      return extractJsonFromText(text);
+    } catch (parseErr) {
+      if (finishReason === 'MAX_TOKENS') {
+        const tokErr = new Error('AI bị thiếu token làm cụt kết quả (MAX_TOKENS). Hãy bấm nút "↻ Chấm lại" ở bài này.');
+        tokErr.isMaxTokens = true;
+        throw tokErr;
+      }
+      throw parseErr;
+    }
   };
 
   const invokeOpenAI = async () => {
-    if (mediaAttachment?.mimeType === 'application/pdf') {
+    if (mediaList.some((m) => m.mimeType === 'application/pdf')) {
       throw new Error('Đọc trực tiếp tệp PDF chỉ hỗ trợ với Google Gemini API. Với OpenAI, hãy dùng ảnh hoặc .docx.');
     }
     const baseUrl = provider === 'custom' ? (settings.customBaseUrl || '').replace(/\/+$/, '') : 'https://api.openai.com/v1';
@@ -1161,10 +1188,10 @@ async function callAI({
     const endpoint = baseUrl.endsWith('/chat/completions') ? baseUrl : `${baseUrl}/chat/completions`;
     const isReasoning = /^o[134]/i.test(model);
 
-    const userContent = mediaAttachment?.base64Data
+    const userContent = mediaList.length
       ? [
           { type: 'text', text: userPrompt },
-          { type: 'image_url', image_url: { url: `data:${mediaAttachment.mimeType};base64,${mediaAttachment.base64Data}` } }
+          ...mediaList.map((m) => ({ type: 'image_url', image_url: { url: `data:${m.mimeType};base64,${m.base64Data}` } }))
         ]
       : userPrompt;
 
@@ -1195,11 +1222,14 @@ async function callAI({
   };
 
   try {
-    return provider === 'gemini' ? await invokeGemini(true, true) : await invokeOpenAI();
+    return provider === 'gemini' ? await invokeGemini(true, true, maxOutputTokens) : await invokeOpenAI();
   } catch (err) {
     if (err.name === 'AbortError' || [401, 403, 404].includes(err.httpStatus)) throw err;
+    if (err.isMaxTokens && provider === 'gemini') {
+      return await invokeGemini(true, false, Math.min(16384, maxOutputTokens * 2));
+    }
     if (expectJson && /JSON/i.test(err.message)) {
-      return provider === 'gemini' ? await invokeGemini(true, true) : await invokeOpenAI();
+      return provider === 'gemini' ? await invokeGemini(true, false, Math.min(16384, maxOutputTokens * 2)) : await invokeOpenAI();
     }
     throw err;
   }
@@ -1357,20 +1387,31 @@ def generate_input(case_type: str, params: str, index_in_row: int, rng) -> str:
   return code;
 }
 
-async function analyzeSubmissionWithAI({ problemText, referenceSolution, maxScore, feedbackStyle, submission }, settings, signal = null) {
+async function analyzeSubmissionWithAI(
+  { problemText, problemMedia = [], referenceSolution, maxScore, feedbackStyle, submission },
+  settings,
+  signal = null
+) {
   const styleDesc =
     feedbackStyle === 'strict'
-      ? 'Thẳng thắn, đi thẳng vào lỗi kỹ thuật.'
+      ? 'Thẳng thắn vào lỗi kỹ thuật và cách tối ưu.'
       : feedbackStyle === 'concise'
-      ? 'Ngắn gọn (1–2 câu).'
-      : 'Khích lệ điểm làm được và chỉ rõ 1–2 lỗi cần sửa.';
+      ? 'Cực ngắn gọn (40–70 từ), chỉ nêu lỗi và cách sửa.'
+      : 'Súc tích (~70–100 từ): chỉ rõ lỗi trọng tâm và gợi ý cải thiện code.';
 
-  const systemPrompt = `Bạn là giáo viên đội tuyển HSG Tin học. Phân tích bài làm học sinh theo thang ${maxScore} điểm.
-Soi kỹ lỗi tràn kiểu int (32-bit), thiếu kích thước mảng, edge cases, sai tên tệp INP/OUT, TLE. Dùng ký hiệu Unicode (≤, ≥, ·, O(N log N)).`;
+  const systemPrompt = `Bạn là giáo viên đội tuyển HSG Tin học. Chấm bài theo thang ${maxScore} điểm.
+QUY TẮC BẮT BUỘC:
+1. Nếu đề bài / đề thi (văn bản hoặc ảnh/PDF đính kèm) có NHIỀU bài tập, hãy tự đối chiếu tên tệp "${submission.fileName}" (mã bài: "${submission.problemKey || 'Tự nhận diện'}") để chấm ĐÚNG bài tương ứng.
+2. Soi kỹ lỗi tràn số 32-bit (int vs long long), TLE, thiếu biên, sai kích thước mảng, sai tên file INP/OUT. Dùng ký hiệu Unicode (≤, ≥, ·, O(N log N)).
+3. TẤT CẢ nội dung phải CÔ ĐỌNG để tiết kiệm token:
+   - "approach" & "estimatedSubtasks" & "codeQuality": mỗi mục chỉ 1 câu ngắn.
+   - "errors": chỉ liệt kê các lỗi thực sự quan trọng, mỗi lỗi 1 câu ngắn.
+   - "studentFeedback": TÓM GỌN TRONG KHOẢNG 70–100 TỪ (tối đa 100 từ), đi thẳng vào trọng tâm: (a) các lỗi cần sửa (hoặc ghi nhận ngắn gọn nếu đã tối ưu) và (b) gợi ý cụ thể để viết code tốt hơn / tối ưu hơn. Không viết lời chào sáo rỗng.`;
 
-  const userPrompt = `Đề bài:\n${(problemText || '').slice(0, 3500)}
-${referenceSolution ? `\nLưu ý chấm:\n${referenceSolution.slice(0, 1500)}` : ''}
-Học sinh: ${submission.studentName} | Tệp: ${submission.fileName} (${submission.language}) | Thang: ${maxScore} | Phong cách: ${styleDesc}
+  const userPrompt = `Đề bài / Đề thi:
+${(problemText || '').slice(0, 12000) || '(Xem đề bài trong ảnh / tệp PDF đính kèm)'}
+${referenceSolution ? `\nĐáp án / Lưu ý chấm:\n${referenceSolution.slice(0, 3000)}` : ''}
+Học sinh: ${submission.studentName} | Tệp nộp: ${submission.fileName} (Mã bài: ${submission.problemKey || 'GENERAL'}, ${submission.language}) | Thang: ${maxScore} | Yêu cầu: ${styleDesc}
 
 Mã nguồn:
 \`\`\`
@@ -1381,11 +1422,12 @@ ${(submission.code || '').slice(0, 14000)}
     settings,
     systemPrompt,
     userPrompt,
+    mediaAttachments: problemMedia,
     expectJson: true,
     responseSchema: SCHEMA_SUBMISSION_REVIEW,
     temperature: 0.2,
     thinkingBudget: 0,
-    maxOutputTokens: 2048,
+    maxOutputTokens: 4096,
     signal
   });
 
@@ -1483,6 +1525,9 @@ function detectSimilarSubmissions(submissions, threshold = 75) {
     if (prep[i].tokens.length < 10) continue;
     for (let j = i + 1; j < prep.length; j++) {
       if (prep[j].tokens.length < 10) continue;
+      const keyA = prep[i].sub.problemKey || 'GENERAL';
+      const keyB = prep[j].sub.problemKey || 'GENERAL';
+      if (keyA !== keyB && keyA !== 'GENERAL' && keyB !== 'GENERAL') continue;
       let totA = 0, totB = 0, inter = 0;
       for (const v of prep[i].shingles.values()) totA += v;
       for (const v of prep[j].shingles.values()) totB += v;
@@ -1715,11 +1760,11 @@ function printClassReportToPdf(session, settings) {
       <div class="src-section">
         <div class="src-section-title">II. Bảng kết quả &amp; nhận xét học sinh</div>
         <table class="subtask-table">
-          <thead><tr><th style="width:40px;">STT</th><th style="width:155px;">Học sinh</th><th style="width:72px;">Điểm</th><th style="width:115px;">Độ phức tạp</th><th>Nhận xét gửi học sinh</th></tr></thead>
+          <thead><tr><th style="width:40px;">STT</th><th style="width:170px;">Học sinh / Bài</th><th style="width:72px;">Điểm</th><th style="width:115px;">Độ phức tạp</th><th>Nhận xét gửi học sinh</th></tr></thead>
           <tbody>
             ${subs.map((s, idx) => {
               const a = s.analysis || {};
-              return `<tr><td>${idx + 1}</td><td><strong>${escapeHtml(s.studentName)}</strong></td><td><strong>${a.score !== undefined ? `${a.score}/${maxScore}` : '—'}</strong></td><td><code>${escapeHtml(a.timeComplexity || '—')}</code></td><td>${markdownToSafeHtml(a.studentFeedback || 'Chưa chấm')}</td></tr>`;
+              return `<tr><td>${idx + 1}</td><td><strong>${escapeHtml(s.studentName)}</strong><div style="font-size:9pt;color:#475569;">${escapeHtml(s.fileName)}</div></td><td><strong>${a.score !== undefined ? `${a.score}/${maxScore}` : '—'}</strong></td><td><code>${escapeHtml(a.timeComplexity || '—')}</code></td><td>${markdownToSafeHtml(a.studentFeedback || 'Chưa chấm')}</td></tr>`;
             }).join('')}
           </tbody>
         </table>
@@ -1899,11 +1944,11 @@ async function exportSessionToDocx(session, settings) {
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [
-          new TableRow({ children: ['STT', 'Học sinh', 'Điểm', 'Độ phức tạp', 'Nhận xét gửi học sinh'].map((h) => new TableCell({ borders: cellBorders, shading: { fill: 'F1F5F9' }, children: [new Paragraph({ children: [new TextRun({ text: h, font: FONT, size: 22, bold: true })] })] })) }),
+          new TableRow({ children: ['STT', 'Học sinh / Tệp', 'Điểm', 'Độ phức tạp', 'Nhận xét gửi học sinh'].map((h) => new TableCell({ borders: cellBorders, shading: { fill: 'F1F5F9' }, children: [new Paragraph({ children: [new TextRun({ text: h, font: FONT, size: 22, bold: true })] })] })) }),
           ...subs.map((s, idx) => {
             const a = s.analysis || {};
             return new TableRow({
-              children: [String(idx + 1), s.studentName, a.score !== undefined ? `${a.score}/${session.maxScore || 20}` : '—', a.timeComplexity || '—', latexToReadableText(a.studentFeedback || 'Chưa chấm')].map(
+              children: [String(idx + 1), `${s.studentName} (${s.fileName})`, a.score !== undefined ? `${a.score}/${session.maxScore || 20}` : '—', a.timeComplexity || '—', latexToReadableText(a.studentFeedback || 'Chưa chấm')].map(
                 (val) => new TableCell({ borders: cellBorders, children: [new Paragraph({ children: [new TextRun({ text: val, font: FONT, size: 21 })] })] })
               )
             });
@@ -2090,6 +2135,47 @@ int main() {
   };
 }
 
+function createDemoProblem2() {
+  return {
+    id: 'demo_prob_chuvi',
+    code: 'thptdd_chuvi',
+    title: 'Chu vi tam giác',
+    categories: 'Cơ bản | Hình học',
+    content: `Cho độ dài ba cạnh của một tam giác lần lượt là ~a~, ~b~, ~c~. Hãy tính chu vi của tam giác đó.
+
+## Input
+
+Gồm ~1~ dòng chứa ~3~ số nguyên dương ~a~, ~b~, ~c~ ~(1 \\le a, b, c \\le 1000)~.
+
+## Output
+
+Ghi ra một số nguyên duy nhất là chu vi của tam giác đã cho.
+
+## Sample Input 
+\`\`\`
+3 5 4
+\`\`\`
+
+## Sample Output 
+\`\`\`
+12
+\`\`\`
+
+## Subtask
+- ~60\\%~ số test có ~a, b, c \\le 100~
+- ~40\\%~ số test còn lại không có điều kiện gì thêm`,
+    solutionCodePy: `import sys\na, b, c = map(int, sys.stdin.read().split()[:3])\nprint(a + b + c)\n`,
+    solutionCodeCpp: `#include <bits/stdc++.h>\nusing namespace std;\nint main() { long long a, b, c; if (cin >> a >> b >> c) cout << a + b + c; return 0; }`,
+    testPlanNotes: '10 test cơ bản kiểm tra tính tổng 3 cạnh tam giác.',
+    testPlan: [
+      { group: 'Subtask 1 (60%)', points: 60, type: 'sample', count: 1, params: 'Sample', description: 'Ví dụ mẫu 3 5 4' },
+      { group: 'Subtask 1 (60%)', points: 60, type: 'random', count: 5, params: 'a,b,c<=100', description: 'Tam giác nhỏ a,b,c <= 100' },
+      { group: 'Subtask 2 (40%)', points: 40, type: 'max_constraint', count: 4, params: 'a,b,c<=1000', description: 'Biên lớn a,b,c <= 1000' }
+    ],
+    generatorScript: `def generate_input(case_type, params, idx, rng):\n    mx = 100 if "100" in (params or "") and "1000" not in (params or "") else 1000\n    a = rng.randint(2, mx)\n    b = rng.randint(2, mx)\n    c = rng.randint(abs(a - b) + 1, min(mx, a + b - 1))\n    return f"{a} {b} {c}\\n"\n`
+  };
+}
+
 function createDemoSession() {
   const p = createDemoProblem();
   const submissions = [
@@ -2105,12 +2191,12 @@ function createDemoSession() {
         score: 20,
         level: 'Tối ưu',
         approach: 'Chặt nhị phân kết quả kết hợp tham lam tuyến tính.',
-        estimatedSubtasks: 'Đạt trọn vẹn 100% số test.',
+        estimatedSubtasks: 'Đạt 100% số test.',
         timeComplexity: 'O(N log S)',
         spaceComplexity: 'O(N)',
         errors: [],
-        codeQuality: 'Code sạch, dùng long long chuẩn.',
-        studentFeedback: 'Bài làm xuất sắc! Cài đặt chặt nhị phân gọn gàng và xử lý tốt kiểu số nguyên 64-bit.'
+        codeQuality: 'Code gọn, dùng long long chuẩn.',
+        studentFeedback: 'Thuật toán chặt nhị phân kết hợp tham lam chính xác, cận dưới max(a) và kiểu long long xử lý trọn vẹn mọi trường hợp biên. Gợi ý nhỏ: nên kiểm tra giá trị trả về của freopen hoặc tách hàm check ra ngoài main nếu bài toán mở rộng nhiều truy vấn.'
       }
     },
     {
@@ -2125,12 +2211,15 @@ function createDemoSession() {
         score: 12,
         level: 'Khá tốt',
         approach: 'Chặt nhị phân kết quả kết hợp tham lam.',
-        estimatedSubtasks: 'Qua Subtask 1 và 2; sai Subtask 3 do tràn kiểu int.',
+        estimatedSubtasks: 'Qua Subtask 1–2; sai Subtask 3 do tràn số.',
         timeComplexity: 'O(N log S)',
         spaceComplexity: 'O(N)',
-        errors: [{ type: 'Tràn số', detail: 'Biến l, r, mid, s dùng kiểu int bị tràn khi tổng vượt 2·10^9.' }],
-        codeQuality: 'Ý tưởng đúng nhưng cần chú ý giới hạn kiểu dữ liệu.',
-        studentFeedback: 'Em nắm vững thuật toán! Hãy đổi các biến tổng và cận l, r, mid, s sang long long để đạt điểm tối đa nhé.'
+        errors: [
+          { type: 'Tràn số 32-bit', detail: 'Biến l, r, mid, s dùng int bị tràn khi tổng vượt 2·10^9.' },
+          { type: 'Tốc độ I/O', detail: 'Thiếu ios::sync_with_stdio(false) khi đọc N = 2·10^5.' }
+        ],
+        codeQuality: 'Cấu trúc rõ ràng nhưng sai kiểu dữ liệu.',
+        studentFeedback: 'Lỗi chính: các biến tổng và cận nhị phân (l, r, mid, s, tham số lim) dùng kiểu int nên tràn số ở Subtask 3 khi tổng năng lượng đạt 2·10^14. Gợi ý cải thiện: đổi toàn bộ sang long long, viết mid = l + (r - l) / 2 và thêm ios::sync_with_stdio(false); cin.tie(nullptr); để tối ưu tốc độ đọc.'
       }
     },
     {
@@ -2149,8 +2238,8 @@ function createDemoSession() {
         timeComplexity: 'O(N log S)',
         spaceComplexity: 'O(N)',
         errors: [],
-        codeQuality: 'Cấu trúc giống bài của Nguyễn Minh Khôi.',
-        studentFeedback: 'Thuật toán và cài đặt chính xác, xử lý đầy đủ giới hạn dữ liệu.'
+        codeQuality: 'Cấu trúc tương đồng bài của Nguyễn Minh Khôi.',
+        studentFeedback: 'Thuật toán và kiểu dữ liệu long long chính xác, đảm bảo độ phức tạp O(N log S). Lưu ý mã nguồn có cấu trúc giống 100% bài khác trong lớp; em nên tự rèn cách tổ chức hàm kiểm tra độc lập để nắm chắc bản chất chặt nhị phân.'
       }
     }
   ];
@@ -2161,11 +2250,12 @@ function createDemoSession() {
     problemId: p.id,
     maxScore: 20,
     problemText: `${p.title} (${p.code})\nDạng: ${p.categories}\n\n${p.content}`,
+    problemMedia: [],
     referenceSolution: 'Chặt nhị phân theo đáp án O(N log S), dùng kiểu long long.',
     simThreshold: 75,
     submissions,
     similarityPairs: [],
-    classSummaryMarkdown: '1. **Tổng quan**: Đa số học sinh nắm đúng hướng chặt nhị phân kết quả.\n2. **Lỗi cần lưu ý**: Tràn kiểu `int` ở Subtask 3.'
+    classSummaryMarkdown: '1. **Tổng quan**: Đa số học sinh cài đúng chặt nhị phân kết quả.\n2. **Lỗi cần lưu ý**: Tràn số `int` ở biến tổng và thiếu tối ưu `cin/cout`.'
   };
 }
 
@@ -2187,6 +2277,8 @@ let currentStep = 1;
 let currentProblem = createBlankProblem();
 let lastGeneratedBundle = null;
 let attachedMedia = null;
+let analyzerMediaList = [];
+let selectedLibProblemIds = new Set();
 let cachedProblems = [];
 let cachedSessions = [];
 let currentSession = null;
@@ -2212,7 +2304,7 @@ function createBlankProblem() {
 function switchView(viewName) {
   document.querySelectorAll('.view-section').forEach((sec) => sec.classList.toggle('active', sec.id === `view-${viewName}`));
   document.querySelectorAll('.px-nav-btn[data-view]').forEach((btn) => btn.classList.toggle('active', btn.dataset.view === viewName));
-  if (viewName === 'analyzer') syncProblemsDropdown();
+  if (viewName === 'analyzer') syncProblemsChecklist();
 }
 
 function updateBadgesAndStatus() {
@@ -2528,7 +2620,7 @@ async function refreshVaultData() {
   const q = document.getElementById('vaultSearch')?.value || '';
   renderLibraryGrid(q);
   renderHistoryList(q);
-  syncProblemsDropdown();
+  syncProblemsChecklist();
   updateBadgesAndStatus();
 }
 
@@ -2665,23 +2757,135 @@ function loadProblemIntoWizard(problem, targetStep = 1) {
   goToStep(targetStep);
 }
 
-// --- BATCH ANALYZER ---
-function syncProblemsDropdown() {
-  const sel = document.getElementById('anLibraryProblemSelect');
-  if (!sel) return;
-  const prev = sel.value;
-  sel.innerHTML =
-    '<option value="">-- Nhập đề thủ công --</option>' +
-    cachedProblems.map((p) => `<option value="${p.id}">${escapeHtml(p.code)} — ${escapeHtml(p.title)}</option>`).join('');
-  if (cachedProblems.some((x) => x.id === prev)) sel.value = prev;
+// --- BATCH ANALYZER (MULTI-PROBLEM / IMAGE / PDF / PER-ROW DELETE & REGRADE) ---
+function syncProblemsChecklist() {
+  const wrap = document.getElementById('anLibProblemChecklist');
+  const countEl = document.getElementById('anSelectedLibCount');
+  if (!wrap) return;
+
+  // Prune deleted IDs
+  for (const id of Array.from(selectedLibProblemIds)) {
+    if (!cachedProblems.some((p) => p.id === id)) selectedLibProblemIds.delete(id);
+  }
+  if (countEl) countEl.textContent = selectedLibProblemIds.size;
+
+  if (!cachedProblems.length) {
+    wrap.innerHTML = '<div class="muted">Chưa có bài tập nào trong Kho lưu trữ.</div>';
+    return;
+  }
+
+  wrap.innerHTML = cachedProblems
+    .map(
+      (p) => `
+      <label class="lib-check-item">
+        <input type="checkbox" data-an-lib-chk="${escapeHtml(p.id)}" ${selectedLibProblemIds.has(p.id) ? 'checked' : ''} />
+        <span><code>${escapeHtml(p.code)}</code> — ${escapeHtml(p.title || 'Chưa đặt tên')}</span>
+      </label>`
+    )
+    .join('');
+
+  wrap.querySelectorAll('[data-an-lib-chk]').forEach((chk) =>
+    chk.addEventListener('change', () => {
+      if (chk.checked) selectedLibProblemIds.add(chk.dataset.anLibChk);
+      else selectedLibProblemIds.delete(chk.dataset.anLibChk);
+      if (countEl) countEl.textContent = selectedLibProblemIds.size;
+    })
+  );
+}
+
+function applyProblemsToAnalyzer(problems) {
+  if (!problems.length) return showToast('Hãy tích chọn ít nhất 1 bài tập trong danh sách.');
+  if (problems.length === 1) {
+    const p = problems[0];
+    document.getElementById('anProblemText').value = `${p.title} (${p.code} / ${toThemisCode(p.code)})\nDạng: ${p.categories || ''}\n\n${p.content || ''}`;
+    const nameEl = document.getElementById('anSessionName');
+    if (!nameEl.value.trim()) nameEl.value = `Chấm bài ${toThemisCode(p.code)} — ${p.title}`;
+  } else {
+    document.getElementById('anProblemText').value = problems
+      .map(
+        (p, idx) =>
+          `=== BÀI ${idx + 1}: ${toThemisCode(p.code)} (${p.code}) — ${p.title} ===\nDạng: ${p.categories || ''}\n\n${p.content || ''}`
+      )
+      .join('\n\n' + '='.repeat(48) + '\n\n');
+    const nameEl = document.getElementById('anSessionName');
+    if (!nameEl.value.trim()) {
+      nameEl.value = `Đề thi (${problems.length} bài): ${problems.map((p) => toThemisCode(p.code)).join(', ')}`;
+    }
+  }
+  const refEl = document.getElementById('anReferenceSolution');
+  if (refEl && !refEl.value.trim()) {
+    const refs = problems
+      .filter((p) => p.solutionCodeCpp || p.solutionCodePy)
+      .map((p) => `[${toThemisCode(p.code)}]: ${(p.solutionCodeCpp || p.solutionCodePy).slice(0, 900)}`);
+    if (refs.length) refEl.value = refs.join('\n\n');
+  }
+  showToast(`Đã đưa ${problems.length} bài tập vào đề chấm!`);
 }
 
 function preloadProblemInAnalyzer(p) {
-  syncProblemsDropdown();
-  document.getElementById('anLibraryProblemSelect').value = p.id;
-  document.getElementById('anProblemText').value = `${p.title} (${p.code})\nDạng: ${p.categories || ''}\n\n${p.content || ''}`;
-  const nameEl = document.getElementById('anSessionName');
-  if (!nameEl.value.trim()) nameEl.value = `Chấm bài ${p.code} — ${p.title}`;
+  selectedLibProblemIds = new Set([p.id]);
+  syncProblemsChecklist();
+  applyProblemsToAnalyzer([p]);
+}
+
+function renderAnalyzerMediaList() {
+  const box = document.getElementById('anAttachedMediaList');
+  if (!box) return;
+  if (!analyzerMediaList.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = analyzerMediaList
+    .map((m) => {
+      const isImg = (m.mimeType || '').startsWith('image/');
+      return `
+        <div class="an-media-chip">
+          ${isImg ? `<img src="data:${m.mimeType};base64,${m.base64Data}" alt="Đề" />` : '<span>📄 PDF</span>'}
+          <span><strong>${escapeHtml(m.filename)}</strong> (${((m.sizeBytes || 0) / 1024).toFixed(0)} KB)</span>
+          <button type="button" class="px-btn px-btn-red px-btn-sm" style="padding:1px 6px;" data-del-an-media="${m.id}" title="Gỡ tệp này">✕</button>
+        </div>`;
+    })
+    .join('');
+
+  box.querySelectorAll('[data-del-an-media]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      analyzerMediaList = analyzerMediaList.filter((x) => x.id !== btn.dataset.delAnMedia);
+      renderAnalyzerMediaList();
+    })
+  );
+}
+
+async function handleAnalyzerProblemFiles(files) {
+  let textCount = 0;
+  let mediaCount = 0;
+  const probArea = document.getElementById('anProblemText');
+
+  for (const file of files) {
+    if (file.size > 15 * 1024 * 1024) {
+      showToast(`Tệp ${file.name} vượt quá 15MB.`);
+      continue;
+    }
+    try {
+      const parsed = await parseProblemSourceFile(file);
+      if (parsed.kind === 'text' && parsed.extractedText) {
+        const cur = probArea.value.trim();
+        const header = files.length > 1 || cur ? `=== ĐỀ TỪ TỆP: ${file.name} ===\n` : '';
+        probArea.value = (cur ? `${cur}\n\n` : '') + header + parsed.extractedText;
+        textCount++;
+      } else if (parsed.kind === 'media') {
+        analyzerMediaList.push({ id: uid('pmed'), ...parsed });
+        mediaCount++;
+      }
+    } catch (err) {
+      showToast(`${file.name}: ${err.message}`);
+    }
+  }
+  renderAnalyzerMediaList();
+  if (textCount || mediaCount) {
+    showToast(`Đã nạp ${textCount ? `${textCount} tệp văn bản` : ''}${textCount && mediaCount ? ' & ' : ''}${mediaCount ? `${mediaCount} ảnh/PDF đề` : ''}!`);
+  }
 }
 
 function openSessionInAnalyzer(session) {
@@ -2695,6 +2899,9 @@ function openSessionInAnalyzer(session) {
   document.getElementById('anProblemText').value = currentSession.problemText || '';
   document.getElementById('anReferenceSolution').value = currentSession.referenceSolution || '';
   document.getElementById('anSimThreshold').value = threshold;
+
+  analyzerMediaList = Array.isArray(currentSession.problemMedia) ? [...currentSession.problemMedia] : [];
+  renderAnalyzerMediaList();
 
   stagingSubmissions = (currentSession.submissions || []).map((s) => ({ ...s, selected: true }));
   populateProblemFilterDropdown();
@@ -2783,15 +2990,23 @@ function renderLoadedFilesTable() {
   summary.textContent = `${list.filter((s) => s.selected).length} / ${list.length} bài được chọn`;
 
   tbody.innerHTML = list
-    .map((s) => `
+    .map((s) => {
+      const pBadge = s.problemKey && s.problemKey !== 'GENERAL' ? ` <span class="prob-badge">${escapeHtml(s.problemKey)}</span>` : '';
+      return `
       <tr>
         <td><input type="checkbox" data-sub-chk="${s.id}" ${s.selected ? 'checked' : ''} /></td>
         <td><input type="text" class="input-compact" style="width:100% !important;min-width:140px;" data-sub-name="${s.id}" value="${escapeHtml(s.studentName)}" /></td>
-        <td><code>${escapeHtml(s.fileName)}</code></td>
+        <td><code>${escapeHtml(s.fileName)}</code>${pBadge}</td>
         <td>${escapeHtml(s.language)}</td>
         <td>${(s.code || '').split('\n').length}</td>
-        <td><button type="button" class="px-copy-btn" data-sub-preview="${s.id}">XEM</button></td>
-      </tr>`)
+        <td>
+          <div class="inline-actions" style="flex-wrap:nowrap;">
+            <button type="button" class="px-copy-btn" data-sub-preview="${s.id}">XEM</button>
+            <button type="button" class="px-btn px-btn-red px-btn-sm" style="padding:3px 8px;" data-sub-del="${s.id}" title="Xóa bài này khỏi phiên chấm">✕</button>
+          </div>
+        </td>
+      </tr>`;
+    })
     .join('');
 
   tbody.querySelectorAll('[data-sub-chk]').forEach((c) =>
@@ -2813,6 +3028,21 @@ function renderLoadedFilesTable() {
       if (item) openModal({ title: `${item.studentName} — ${item.fileName}`, bodyHtml: `<pre class="clean-pre">${escapeHtml(item.code)}</pre>` });
     })
   );
+  tbody.querySelectorAll('[data-sub-del]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const subId = b.dataset.subDel;
+      const target = stagingSubmissions.find((x) => x.id === subId);
+      stagingSubmissions = stagingSubmissions.filter((x) => x.id !== subId);
+      if (currentSession && !isRunning) {
+        currentSession.submissions = (currentSession.submissions || []).filter((x) => x.id !== subId);
+        currentSession.similarityPairs = detectSimilarSubmissions(currentSession.submissions, currentSession.simThreshold || 75);
+        renderAnalysisResults();
+      }
+      populateProblemFilterDropdown();
+      renderLoadedFilesTable();
+      showToast(target ? `Đã xóa bài ${target.fileName} của ${target.studentName}` : 'Đã xóa bài nộp');
+    })
+  );
 }
 
 function ensureSessionInitialized(selectedSubs) {
@@ -2828,6 +3058,7 @@ function ensureSessionInitialized(selectedSubs) {
       name,
       maxScore,
       problemText,
+      problemMedia: [...analyzerMediaList],
       referenceSolution,
       simThreshold,
       submissions: selectedSubs.map((s) => ({
@@ -2841,6 +3072,7 @@ function ensureSessionInitialized(selectedSubs) {
     currentSession.name = name;
     currentSession.maxScore = maxScore;
     currentSession.problemText = problemText;
+    currentSession.problemMedia = [...analyzerMediaList];
     currentSession.referenceSolution = referenceSolution;
     currentSession.simThreshold = simThreshold;
     const prevMap = new Map((currentSession.submissions || []).map((s) => [s.id, s]));
@@ -2851,20 +3083,95 @@ function ensureSessionInitialized(selectedSubs) {
   }
 }
 
-async function runBatchAnalysis() {
-  if (isRunning) return;
-  const problemText = document.getElementById('anProblemText').value.trim();
-  if (!problemText) return showToast('Vui lòng nhập nội dung đề bài trước.');
-  const selected = getFilteredStaging().filter((s) => s.selected);
-  if (!selected.length) return showToast('Chưa chọn bài nộp nào.');
+async function gradeSubmissionWithRetry(sub, session, settings, feedbackStyle, signal = null) {
+  const payload = {
+    problemText: session.problemText,
+    problemMedia: session.problemMedia || [],
+    referenceSolution: session.referenceSolution,
+    maxScore: session.maxScore,
+    feedbackStyle,
+    submission: sub
+  };
+  try {
+    return await analyzeSubmissionWithAI(payload, settings, signal);
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+    if (err.httpStatus === 429 || err.isMaxTokens || /429|JSON|MAX_TOKENS|Failed to fetch/i.test(err.message || '')) {
+      await new Promise((r) => setTimeout(r, err.httpStatus === 429 ? 2500 : 600));
+      if (signal?.aborted) throw err;
+      return await analyzeSubmissionWithAI(payload, settings, signal);
+    }
+    throw err;
+  }
+}
+
+async function regradeSingleSubmission(subId) {
+  if (isRunning) return showToast('Đang chạy chấm hàng loạt, vui lòng đợi hoặc bấm Dừng trước.');
+  if (!currentSession) return;
+  const sub = currentSession.submissions.find((x) => x.id === subId);
+  if (!sub) return;
+
   const settings = getSettings();
   if (!settings.apiKey) return showToast('Chưa có API Key! Hãy bấm nút CÀI ĐẶT ở góc trên.');
 
-  ensureSessionInitialized(selected);
+  // Sync latest problem text / media / maxScore from form before regrading
+  const formText = document.getElementById('anProblemText')?.value.trim() || '';
+  if (formText) currentSession.problemText = formText;
+  if (analyzerMediaList.length) currentSession.problemMedia = [...analyzerMediaList];
+  currentSession.referenceSolution = document.getElementById('anReferenceSolution')?.value.trim() || currentSession.referenceSolution || '';
+  currentSession.maxScore = Number(document.getElementById('anMaxScore')?.value) || currentSession.maxScore || 20;
+
+  if (!currentSession.problemText && !(currentSession.problemMedia || []).length) {
+    return showToast('Chưa có đề bài (văn bản hoặc ảnh/PDF).');
+  }
+
+  const feedbackStyle = document.getElementById('anFeedbackStyle')?.value || 'balanced';
+  sub.status = 'running';
+  sub.errorMessage = '';
+  renderStudentsResultTable();
+
+  try {
+    sub.analysis = await gradeSubmissionWithRetry(sub, currentSession, settings, feedbackStyle, null);
+    sub.status = 'done';
+    sub.errorMessage = '';
+    await saveSession(currentSession);
+    await refreshVaultData();
+    renderAnalysisResults();
+    showToast(`✓ Đã chấm lại bài ${sub.fileName} của ${sub.studentName}!`);
+  } catch (err) {
+    sub.status = 'error';
+    sub.errorMessage = err.message || 'Lỗi khi chấm lại';
+    await saveSession(currentSession);
+    renderAnalysisResults();
+    showToast(`Chấm lại thất bại: ${sub.errorMessage}`);
+  }
+}
+
+async function runBatchAnalysis(options = {}) {
+  if (isRunning) return;
+  const onlyIncomplete = Boolean(options?.onlyIncomplete);
+  const problemText = document.getElementById('anProblemText').value.trim();
+  if (!problemText && !analyzerMediaList.length) {
+    return showToast('Vui lòng nhập đề bài hoặc tải tệp đề / ảnh / PDF trước.');
+  }
+  const selected = getFilteredStaging().filter((s) => s.selected);
+  if (!selected.length && !currentSession?.submissions?.length) return showToast('Chưa chọn bài nộp nào.');
+  const settings = getSettings();
+  if (!settings.apiKey) return showToast('Chưa có API Key! Hãy bấm nút CÀI ĐẶT ở góc trên.');
+
+  if (!onlyIncomplete || !currentSession) {
+    ensureSessionInitialized(selected);
+  } else {
+    currentSession.problemText = problemText || currentSession.problemText;
+    if (analyzerMediaList.length) currentSession.problemMedia = [...analyzerMediaList];
+    currentSession.referenceSolution = document.getElementById('anReferenceSolution').value.trim();
+    currentSession.maxScore = Number(document.getElementById('anMaxScore').value) || 20;
+  }
   currentSession.similarityPairs = detectSimilarSubmissions(currentSession.submissions, currentSession.simThreshold);
 
   if (currentSession.submissions.every((s) => s.status === 'done')) {
-    if (!confirm('Tất cả bài đã chấm xong. Chấm lại từ đầu?')) return renderAnalysisResults();
+    if (onlyIncomplete) return showToast('Không có bài lỗi hoặc chưa chấm nào cần chạy lại.');
+    if (!confirm('Tất cả bài đã chấm xong. Chấm lại toàn bộ từ đầu?')) return renderAnalysisResults();
     currentSession.submissions.forEach((s) => { s.status = 'pending'; s.analysis = null; s.errorMessage = ''; });
   }
 
@@ -2899,38 +3206,16 @@ async function runBatchAnalysis() {
     progFill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
     progLabel.textContent = currentName ? `Đang chấm: ${currentName}...` : `Hoàn tất ${done}/${total}`;
   };
-  updateProgress(queue[0]?.studentName || '');
-
-  const gradeWithRetry = async (sub) => {
-    try {
-      return await analyzeSubmissionWithAI(
-        { problemText: currentSession.problemText, referenceSolution: currentSession.referenceSolution, maxScore: currentSession.maxScore, feedbackStyle, submission: sub },
-        settings,
-        currentAbortController.signal
-      );
-    } catch (err) {
-      if (err.name === 'AbortError') throw err;
-      if (err.httpStatus === 429 || /429|JSON|Failed to fetch/i.test(err.message || '')) {
-        await new Promise((r) => setTimeout(r, err.httpStatus === 429 ? 2500 : 600));
-        if (!isRunning) throw err;
-        return await analyzeSubmissionWithAI(
-          { problemText: currentSession.problemText, referenceSolution: currentSession.referenceSolution, maxScore: currentSession.maxScore, feedbackStyle, submission: sub },
-          settings,
-          currentAbortController.signal
-        );
-      }
-      throw err;
-    }
-  };
+  updateProgress(queue[0] ? `${queue[0].studentName} (${queue[0].fileName})` : '');
 
   const worker = async () => {
     while (isRunning && cursor < queue.length) {
       const sub = queue[cursor++];
       sub.status = 'running';
-      updateProgress(sub.studentName);
+      updateProgress(`${sub.studentName} (${sub.fileName})`);
       renderStudentsResultTable();
       try {
-        sub.analysis = await gradeWithRetry(sub);
+        sub.analysis = await gradeSubmissionWithRetry(sub, currentSession, settings, feedbackStyle, currentAbortController.signal);
         sub.status = 'done';
         sub.errorMessage = '';
       } catch (err) {
@@ -2948,12 +3233,13 @@ async function runBatchAnalysis() {
   isRunning = false;
   btnStart.disabled = false;
   btnStop.hidden = true;
-  const failed = currentSession.submissions.filter((s) => s.status === 'error').length;
+  const failed = currentSession.submissions.filter((s) => s.status !== 'done').length;
   btnRetry.hidden = failed === 0;
 
   await saveSession(currentSession);
   await refreshVaultData();
-  showToast(failed ? `Hoàn tất với ${failed} bài lỗi.` : 'Đã chấm xong toàn bộ bài làm!');
+  renderAnalysisResults();
+  showToast(failed ? `Hoàn tất — còn ${failed} bài lỗi/chưa xong (bấm ↻ Chấm lại).` : 'Đã chấm xong toàn bộ bài làm!');
 }
 
 function getMaxSimForStudent(studentId) {
@@ -2972,11 +3258,17 @@ function renderAnalysisResults() {
 
   const subs = currentSession.submissions || [];
   const doneSubs = subs.filter((s) => s.status === 'done' && s.analysis);
+  const incompleteCount = subs.filter((s) => s.status !== 'done' && s.status !== 'running').length;
   const simPairs = currentSession.similarityPairs || [];
   const maxScore = currentSession.maxScore || 20;
 
+  const btnRetryRes = document.getElementById('btnRetryFailedInResults');
+  const failedBadge = document.getElementById('failedCountBadge');
+  if (btnRetryRes) btnRetryRes.hidden = isRunning || incompleteCount === 0;
+  if (failedBadge) failedBadge.textContent = incompleteCount;
+
   document.getElementById('resultSessionTitle').textContent = `▣ ${currentSession.name || 'KẾT QUẢ NHẬN XÉT'}`;
-  document.getElementById('resultSessionMeta').textContent = `${subs.length} HS · THANG ${maxScore}`;
+  document.getElementById('resultSessionMeta').textContent = `${subs.length} BÀI · THANG ${maxScore}`;
   document.getElementById('tabStudentCount').textContent = subs.length;
   document.getElementById('tabSimCount').textContent = simPairs.length;
 
@@ -3024,21 +3316,53 @@ function renderStudentsResultTable() {
     .map((s) => {
       const simInfo = getMaxSimForStudent(s.id);
       const simHtml = simInfo.maxSim ? `<div class="sim-note">⚠ Giống ${escapeHtml(simInfo.partner)} (${simInfo.maxSim}%)</div>` : '';
-      if (s.status === 'running') return `<tr><td><strong>${escapeHtml(s.studentName)}</strong>${simHtml}</td><td colspan="4" class="muted">⏳ Đang phân tích...</td></tr>`;
-      if (s.status === 'error') return `<tr><td><strong>${escapeHtml(s.studentName)}</strong>${simHtml}</td><td colspan="3" style="color:#991b1b;">${escapeHtml(s.errorMessage)}</td><td><button class="px-copy-btn" data-res-detail="${s.id}">CODE</button></td></tr>`;
-      if (s.status !== 'done' || !s.analysis) return `<tr><td><strong>${escapeHtml(s.studentName)}</strong>${simHtml}</td><td colspan="3" class="muted">Chưa phân tích</td><td><button class="px-copy-btn" data-res-detail="${s.id}">CODE</button></td></tr>`;
+      const pBadge = s.problemKey && s.problemKey !== 'GENERAL' ? ` <span class="prob-badge">${escapeHtml(s.problemKey)}</span>` : '';
+      const stuCell = `<strong>${escapeHtml(s.studentName)}</strong><div class="muted"><code>${escapeHtml(s.fileName)}</code>${pBadge}</div>${simHtml}`;
+
+      if (s.status === 'running') {
+        return `<tr><td>${stuCell}</td><td colspan="4" class="muted">⏳ Đang phân tích bài làm...</td></tr>`;
+      }
+      if (s.status === 'error') {
+        return `
+          <tr>
+            <td>${stuCell}</td>
+            <td colspan="3" style="color:#991b1b;font-weight:600;">⚠ ${escapeHtml(s.errorMessage || 'Lỗi hoặc thiếu token')}</td>
+            <td>
+              <div style="display:flex;flex-direction:column;gap:5px;">
+                <button type="button" class="px-btn px-btn-amber px-btn-sm" data-res-regrade="${s.id}">↻ CHẤM LẠI</button>
+                <button type="button" class="px-copy-btn" data-res-detail="${s.id}">XEM CODE</button>
+              </div>
+            </td>
+          </tr>`;
+      }
+      if (s.status !== 'done' || !s.analysis) {
+        return `
+          <tr>
+            <td>${stuCell}</td>
+            <td colspan="3" class="muted">Chưa phân tích</td>
+            <td>
+              <div style="display:flex;flex-direction:column;gap:5px;">
+                <button type="button" class="px-btn px-btn-amber px-btn-sm" data-res-regrade="${s.id}">↻ CHẤM NGAY</button>
+                <button type="button" class="px-copy-btn" data-res-detail="${s.id}">XEM CODE</button>
+              </div>
+            </td>
+          </tr>`;
+      }
 
       const a = s.analysis;
       const errTags = (a.errors || []).map((e) => `<span class="err-tag">${escapeHtml(e.type)}</span>`).join('');
       return `
         <tr>
-          <td><strong>${escapeHtml(s.studentName)}</strong><div class="muted">${escapeHtml(s.fileName)}</div>${simHtml}</td>
+          <td>${stuCell}</td>
           <td><span class="score-text">${escapeHtml(a.score)}/${maxScore}</span></td>
           <td><code>${escapeHtml(a.timeComplexity || '—')}</code></td>
           <td>${errTags ? `<div style="margin-bottom:4px;">${errTags}</div>` : ''}<div>${escapeHtml(a.studentFeedback || '')}</div></td>
           <td>
             <div style="display:flex;flex-direction:column;gap:5px;">
-              <button type="button" class="px-copy-btn" data-res-detail="${s.id}">SỬA / CODE</button>
+              <div style="display:flex;gap:4px;">
+                <button type="button" class="px-copy-btn" style="flex:1;background:#fef3c7;" data-res-regrade="${s.id}" title="Chấm lại riêng bài này bằng AI">↻ CHẤM LẠI</button>
+                <button type="button" class="px-copy-btn" style="flex:1;" data-res-detail="${s.id}">SỬA</button>
+              </div>
               <div style="display:flex;gap:4px;">
                 <button type="button" class="px-copy-btn" style="flex:1;" data-res-pdf="${s.id}">PDF</button>
                 <button type="button" class="px-copy-btn" style="flex:1;" data-res-docx="${s.id}">WORD</button>
@@ -3049,6 +3373,7 @@ function renderStudentsResultTable() {
     })
     .join('');
 
+  tbody.querySelectorAll('[data-res-regrade]').forEach((b) => b.addEventListener('click', () => regradeSingleSubmission(b.dataset.resRegrade)));
   tbody.querySelectorAll('[data-res-detail]').forEach((b) => b.addEventListener('click', () => openStudentDetailModal(b.dataset.resDetail)));
   tbody.querySelectorAll('[data-res-pdf]').forEach((b) => b.addEventListener('click', () => printStudentCardsToPdf(currentSession, getSettings(), b.dataset.resPdf)));
   tbody.querySelectorAll('[data-res-docx]').forEach((b) => b.addEventListener('click', () => exportStudentCardsToDocx(currentSession, getSettings(), b.dataset.resDocx)));
@@ -3064,7 +3389,7 @@ function openStudentDetailModal(subId) {
           <div class="field-block"><label>Điểm (/ ${currentSession.maxScore})</label><input type="number" step="0.5" min="0" max="${currentSession.maxScore}" id="modalEditScore" value="${escapeHtml(a.score)}" /></div>
           <div class="field-block"><label>Mức độ</label><input type="text" id="modalEditLevel" value="${escapeHtml(a.level)}" /></div>
         </div>
-        <div class="field-block"><label>Nhận xét gửi học sinh</label><textarea rows="3" id="modalEditFeedback">${escapeHtml(a.studentFeedback || '')}</textarea></div>
+        <div class="field-block"><label>Nhận xét gửi học sinh (~100 từ)</label><textarea rows="3" id="modalEditFeedback">${escapeHtml(a.studentFeedback || '')}</textarea></div>
       </div>`
     : '';
 
@@ -3073,12 +3398,18 @@ function openStudentDetailModal(subId) {
     wide: true,
     bodyHtml: `${analysisHtml}<pre class="clean-pre">${escapeHtml(sub.code)}</pre>`,
     footerHtml: a
-      ? `<button type="button" class="px-btn px-btn-white px-btn-sm" id="btnModalPrintOnePdf">IN PHIẾU PDF</button>
+      ? `<button type="button" class="px-btn px-btn-amber px-btn-sm" id="btnModalRegradeOne">↻ CHẤM LẠI BÀI NÀY</button>
+         <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnModalPrintOnePdf">IN PHIẾU PDF</button>
          <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnModalExportOneDocx">XUẤT PHIẾU WORD</button>
          <button type="button" class="px-btn px-btn-blue px-btn-sm" id="btnSaveStudentEdit">LƯU THAY ĐỔI</button>`
-      : `<button type="button" class="px-btn px-btn-white px-btn-sm" data-close-modal>ĐÓNG</button>`
+      : `<button type="button" class="px-btn px-btn-amber px-btn-sm" id="btnModalRegradeOne">↻ CHẤM BÀI NÀY</button>
+         <button type="button" class="px-btn px-btn-white px-btn-sm" data-close-modal>ĐÓNG</button>`
   });
 
+  document.getElementById('btnModalRegradeOne')?.addEventListener('click', () => {
+    closeModal();
+    regradeSingleSubmission(sub.id);
+  });
   document.getElementById('btnModalPrintOnePdf')?.addEventListener('click', () => printStudentCardsToPdf(currentSession, getSettings(), sub.id));
   document.getElementById('btnModalExportOneDocx')?.addEventListener('click', () => exportStudentCardsToDocx(currentSession, getSettings(), sub.id));
   document.getElementById('btnSaveStudentEdit')?.addEventListener('click', async () => {
@@ -3158,15 +3489,17 @@ function initAllEvents() {
 
   document.getElementById('btnQuickDemo')?.addEventListener('click', async () => {
     const demoProb = createDemoProblem();
+    const demoProb2 = createDemoProblem2();
     const demoSess = createDemoSession();
     demoSess.similarityPairs = detectSimilarSubmissions(demoSess.submissions, 75);
+    await saveProblem(demoProb2);
     await saveProblem(demoProb);
     await saveSession(demoSess);
     await refreshVaultData();
     loadProblemIntoWizard(demoProb, 1);
     openSessionInAnalyzer(demoSess);
     switchView('wizard');
-    showToast('Đã nạp bài mẫu thptdd_tramsac & đợt chấm mẫu!');
+    showToast('Đã nạp 2 bài mẫu (TRAMSAC, CHUVI) & đợt chấm mẫu!');
   });
 
   // Stepper & copy buttons
@@ -3365,11 +3698,34 @@ function initAllEvents() {
     }
   });
 
-  // Batch Analyzer events
-  document.getElementById('anLibraryProblemSelect')?.addEventListener('change', (e) => {
-    const p = cachedProblems.find((x) => x.id === e.target.value);
-    if (p) preloadProblemInAnalyzer(p);
+  // Batch Analyzer events (Multi-problem checklist, Multi-file/image/PDF problem upload, Delete & Regrade)
+  document.getElementById('btnAnSelectAllLib')?.addEventListener('click', () => {
+    selectedLibProblemIds = new Set(cachedProblems.map((p) => p.id));
+    syncProblemsChecklist();
   });
+  document.getElementById('btnAnClearLib')?.addEventListener('click', () => {
+    selectedLibProblemIds.clear();
+    syncProblemsChecklist();
+  });
+  document.getElementById('btnAnInsertSelectedLib')?.addEventListener('click', () => {
+    const chosen = cachedProblems.filter((p) => selectedLibProblemIds.has(p.id));
+    applyProblemsToAnalyzer(chosen);
+  });
+
+  document.getElementById('anProblemFilesInput')?.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length) await handleAnalyzerProblemFiles(files);
+    e.target.value = '';
+  });
+  const anProbDrop = document.getElementById('anProblemDropzone');
+  if (anProbDrop) {
+    ['dragenter', 'dragover'].forEach((ev) => anProbDrop.addEventListener(ev, (e) => e.preventDefault()));
+    anProbDrop.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer?.files || []);
+      if (files.length) await handleAnalyzerProblemFiles(files);
+    });
+  }
 
   document.getElementById('submissionFilesInput')?.addEventListener('change', async (e) => {
     await handleIncomingFiles(Array.from(e.target.files || []));
@@ -3403,11 +3759,14 @@ function initAllEvents() {
     if (isRunning) return;
     currentSession = null;
     stagingSubmissions = [];
+    analyzerMediaList = [];
+    selectedLibProblemIds.clear();
     document.getElementById('anSessionName').value = '';
     document.getElementById('anProblemText').value = '';
     document.getElementById('anReferenceSolution').value = '';
-    document.getElementById('anLibraryProblemSelect').value = '';
     document.getElementById('anMaxScore').value = getSettings().defaultScore || 20;
+    syncProblemsChecklist();
+    renderAnalyzerMediaList();
     renderLoadedFilesTable();
     document.getElementById('analyzerResultsContainer').hidden = true;
     showToast('Đã làm mới phiên chấm');
@@ -3425,8 +3784,9 @@ function initAllEvents() {
     showToast(currentSession.similarityPairs.length ? `Phát hiện ${currentSession.similarityPairs.length} cặp giống nhau!` : 'Không có cặp bài giống nhau vượt ngưỡng.');
   });
 
-  document.getElementById('btnStartBatchAnalysis')?.addEventListener('click', runBatchAnalysis);
-  document.getElementById('btnRetryFailed')?.addEventListener('click', runBatchAnalysis);
+  document.getElementById('btnStartBatchAnalysis')?.addEventListener('click', () => runBatchAnalysis());
+  document.getElementById('btnRetryFailed')?.addEventListener('click', () => runBatchAnalysis({ onlyIncomplete: true }));
+  document.getElementById('btnRetryFailedInResults')?.addEventListener('click', () => runBatchAnalysis({ onlyIncomplete: true }));
   document.getElementById('btnStopAnalysis')?.addEventListener('click', () => {
     if (currentAbortController) currentAbortController.abort();
     isRunning = false;

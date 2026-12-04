@@ -11,7 +11,7 @@
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/styles/github.min.css" />
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
 </head>
 <body>
   <!-- Pixel Art Top Window Bar -->
@@ -356,32 +356,46 @@ Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
       <div class="px-window">
         <div class="px-window-bar static-bar">
           <span class="px-window-title">▣ CHẤM &amp; NHẬN XÉT BÀI LÀM HÀNG LOẠT</span>
-          <button type="button" class="px-copy-btn" style="color:#fff;border-color:#fff;" id="btnNewAnalysisSession">LÀM MỚI</button>
+          <button type="button" class="px-copy-btn" id="btnNewAnalysisSession">↻ LÀM MỚI</button>
         </div>
         <div class="px-window-body form-stack">
           <div class="two-col-layout">
-            <div class="form-stack">
-              <div class="form-row">
-                <div class="field-block">
-                  <label for="anLibraryProblemSelect">Chọn bài tập đã lưu</label>
-                  <select id="anLibraryProblemSelect">
-                    <option value="">-- Nhập đề thủ công --</option>
-                  </select>
-                </div>
-                <div class="field-block">
-                  <label for="anSessionName">Tên lớp / Đợt chấm</label>
-                  <input type="text" id="anSessionName" placeholder="Ví dụ: Lớp 11 Tin — Bài 1" />
-                </div>
-              </div>
+            <div class="form-stack" id="anProblemDropzone">
               <div class="field-block">
-                <label for="anProblemText">Nội dung đề bài</label>
-                <textarea id="anProblemText" rows="5" placeholder="Chọn bài tập ở trên hoặc dán đề bài vào đây..."></textarea>
+                <label for="anSessionName">Tên lớp / Đợt chấm (Đề thi hoặc Bài tập)</label>
+                <input type="text" id="anSessionName" placeholder="Ví dụ: Lớp 11 Tin — Đề kiểm tra 3 bài" />
+              </div>
+
+              <details class="px-details" id="anLibMultiDetails">
+                <summary>📚 Chọn 1 hoặc nhiều bài tập đã lưu (<span id="anSelectedLibCount">0</span> đã chọn)</summary>
+                <div class="details-inner form-stack" style="gap:10px;">
+                  <div id="anLibProblemChecklist" class="lib-checklist"></div>
+                  <div class="row-between">
+                    <div class="inline-actions">
+                      <button type="button" class="px-copy-btn" id="btnAnSelectAllLib">CHỌN HẾT</button>
+                      <button type="button" class="px-copy-btn" id="btnAnClearLib">BỎ CHỌN</button>
+                    </div>
+                    <button type="button" class="px-btn px-btn-blue px-btn-sm" id="btnAnInsertSelectedLib">⬇ ĐƯA VÀO ĐỀ CHẤM</button>
+                  </div>
+                </div>
+              </details>
+
+              <div class="field-block">
+                <div class="field-head">
+                  <label for="anProblemText">Đề bài / Đề thi <span class="hint-inline">(nhiều bài, văn bản, .docx, ảnh, PDF)</span></label>
+                  <label class="px-btn px-btn-amber px-btn-sm file-btn">
+                    📎 TẢI ĐỀ / ẢNH / PDF
+                    <input type="file" id="anProblemFilesInput" multiple accept=".docx,.txt,.md,.pdf,.png,.jpg,.jpeg,.webp" hidden />
+                  </label>
+                </div>
+                <div id="anAttachedMediaList" class="an-media-grid" hidden></div>
+                <textarea id="anProblemText" rows="5" placeholder="Chọn nhiều bài từ Kho, tải file đề thi (.docx, ảnh chụp đề, PDF) hoặc dán nội dung các bài tập vào đây..."></textarea>
               </div>
             </div>
 
             <div class="px-dropzone" id="codeDropzone">
               <div class="dropzone-title">📦 THẢ FILE CODE HOẶC .ZIP THEMIS VÀO ĐÂY</div>
-              <div class="muted" style="margin:6px 0 14px;">Hỗ trợ <code>.cpp</code>, <code>.py</code>, <code>.pas</code>, <code>.c</code>, <code>.java</code> &amp; thư mục <code>TenHS/TenBai.cpp</code></div>
+              <div class="muted" style="margin:6px 0 14px;">Hỗ trợ chấm 1 bài hoặc cả đề thi nhiều bài (<code>TenHS/BAI1.cpp</code>, <code>TenHS/BAI2.py</code>...)</div>
               <div class="inline-actions" style="justify-content:center;">
                 <label class="px-btn px-btn-blue px-btn-sm file-btn">
                   CHỌN FILE / .ZIP
@@ -425,11 +439,11 @@ Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
                   </select>
                 </div>
                 <div class="field-block">
-                  <label for="anFeedbackStyle">Phong cách nhận xét gửi học sinh</label>
+                  <label for="anFeedbackStyle">Phong cách nhận xét (~100 từ)</label>
                   <select id="anFeedbackStyle">
-                    <option value="balanced" selected>Khích lệ và chỉ rõ lỗi cần sửa</option>
-                    <option value="strict">Đi thẳng vào lỗi kỹ thuật</option>
-                    <option value="concise">Ngắn gọn (1–2 câu)</option>
+                    <option value="balanced" selected>Súc tích: Lỗi sai &amp; gợi ý code tốt hơn</option>
+                    <option value="strict">Thẳng thắn vào lỗi kỹ thuật &amp; tối ưu</option>
+                    <option value="concise">Cực ngắn gọn (2–3 ý gạch đầu dòng)</option>
                   </select>
                 </div>
               </div>
@@ -455,10 +469,10 @@ Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
                   <tr>
                     <th style="width:36px;"><input type="checkbox" id="chkAllSubmissions" checked /></th>
                     <th>Học sinh</th>
-                    <th>Tệp</th>
+                    <th>Tệp / Mã bài</th>
                     <th>Ngôn ngữ</th>
                     <th>Dòng</th>
-                    <th style="width:64px;">Xem</th>
+                    <th style="width:118px;">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody id="loadedFilesTbody"></tbody>
@@ -495,6 +509,7 @@ Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
           <div class="row-between">
             <div class="stats-strip" id="resultStatsRow" style="flex:1;"></div>
             <div class="inline-actions">
+              <button type="button" class="px-btn px-btn-amber px-btn-sm" id="btnRetryFailedInResults" hidden>↻ CHẤM LẠI LỖI (<span id="failedCountBadge">0</span>)</button>
               <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnSaveSessionNow">💾 LƯU</button>
               <button type="button" class="px-btn px-btn-white px-btn-sm" id="btnGenerateClassSummary">⚡ TỔNG HỢP LỚP</button>
               <div class="dropdown">
@@ -535,11 +550,11 @@ Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
               <table class="px-table">
                 <thead>
                   <tr>
-                    <th style="width:190px;">Học sinh</th>
+                    <th style="width:190px;">Học sinh / Bài</th>
                     <th style="width:86px;">Điểm</th>
                     <th style="width:128px;">Độ phức tạp</th>
-                    <th>Lỗi chính &amp; Nhận xét gửi học sinh</th>
-                    <th style="width:140px;">Xuất / Sửa</th>
+                    <th>Lỗi trọng tâm &amp; Gợi ý cải thiện (~100 từ)</th>
+                    <th style="width:154px;">Chấm lại / Xuất</th>
                   </tr>
                 </thead>
                 <tbody id="resultsTbody"></tbody>
@@ -700,6 +715,6 @@ Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
   <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 
   <!-- Unified Single-File App Script (Zero Broken Module Imports / Stale Sub-module Cache!) -->
-  <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./app.js?v=8"></script>
 </body>
 </html>
