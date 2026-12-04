@@ -3629,6 +3629,7 @@ function initAllEvents() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  if (!document.getElementById('edProbCode')) return;
   initAllEvents();
   populateStep1Fields();
   await refreshVaultData();
