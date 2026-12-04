@@ -7,11 +7,11 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%231e1b2e'/%3E%3Crect x='2' y='2' width='12' height='12' fill='%23f59e0b'/%3E%3Crect x='4' y='5' width='2' height='2' fill='%231e1b2e'/%3E%3Crect x='10' y='5' width='2' height='2' fill='%231e1b2e'/%3E%3Crect x='5' y='10' width='6' height='2' fill='%231e1b2e'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Pixelify+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/styles/github.min.css" />
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body>
   <!-- Pixel Art Top Window Bar -->
@@ -439,11 +439,11 @@ Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
                   </select>
                 </div>
                 <div class="field-block">
-                  <label for="anFeedbackStyle">Phong cách nhận xét (~100 từ)</label>
+                  <label for="anFeedbackStyle">Mức độ soi lỗi &amp; góp ý thi đấu</label>
                   <select id="anFeedbackStyle">
-                    <option value="balanced" selected>Súc tích: Lỗi sai &amp; gợi ý code tốt hơn</option>
-                    <option value="strict">Thẳng thắn vào lỗi kỹ thuật &amp; tối ưu</option>
-                    <option value="concise">Cực ngắn gọn (2–3 ý gạch đầu dòng)</option>
+                    <option value="balanced" selected>Chuẩn thi đấu: Chỉ rõ lỗi &amp; cách tối ưu (Gạch đầu dòng)</option>
+                    <option value="strict">Khắt khe HSG: Soi kỹ biên, tràn số, hằng số TLE</option>
+                    <option value="concise">Tối giản: 2–3 gạch đầu dòng ngắn nhất</option>
                   </select>
                 </div>
               </div>
@@ -553,7 +553,7 @@ Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
                     <th style="width:190px;">Học sinh / Bài</th>
                     <th style="width:86px;">Điểm</th>
                     <th style="width:128px;">Độ phức tạp</th>
-                    <th>Lỗi trọng tâm &amp; Gợi ý cải thiện (~100 từ)</th>
+                    <th>Lỗi sai sót &amp; Góp ý chuẩn thi đấu (Gạch đầu dòng)</th>
                     <th style="width:154px;">Chấm lại / Xuất</th>
                   </tr>
                 </thead>
@@ -715,6 +715,6 @@ Gợi ý: Sử dụng toán tử &quot;+&quot;."></textarea>
   <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 
   <!-- Unified Single-File App Script (Zero Broken Module Imports / Stale Sub-module Cache!) -->
-  <script type="module" src="./app.js?v=8"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </body>
 </html>

@@ -1112,15 +1112,15 @@ async function callAI({
     ...(mediaAttachment ? [mediaAttachment] : [])
   ].filter((m) => m?.base64Data);
 
-  const invokeGemini = async (useSchema = true, useThinking = true, tokenLimit = maxOutputTokens) => {
+  const invokeGemini = async (useSchema = true, useThinking = true, tokenLimit = maxOutputTokens, extraUserSuffix = '', tempOverride = null) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const userParts = mediaList.map((m) => ({
       inlineData: { mimeType: m.mimeType, data: m.base64Data }
     }));
-    userParts.push({ text: userPrompt });
+    userParts.push({ text: extraUserSuffix ? `${userPrompt}\n\n${extraUserSuffix}` : userPrompt });
 
     const generationConfig = {
-      temperature,
+      temperature: tempOverride !== null ? tempOverride : temperature,
       maxOutputTokens: tokenLimit,
       ...(expectJson ? { responseMimeType: 'application/json' } : {}),
       ...(expectJson && useSchema && responseSchema ? { responseSchema } : {})
@@ -1143,10 +1143,10 @@ async function callAI({
     if (!res.ok) {
       const errText = await res.text();
       if (res.status === 400 && useThinking && /thinking/i.test(errText)) {
-        return invokeGemini(useSchema, false, tokenLimit);
+        return invokeGemini(useSchema, false, tokenLimit, extraUserSuffix, tempOverride);
       }
       if (res.status === 400 && useSchema && responseSchema && /schema|response_schema/i.test(errText)) {
-        return invokeGemini(false, useThinking, tokenLimit);
+        return invokeGemini(false, useThinking, tokenLimit, extraUserSuffix, tempOverride);
       }
       const err = new Error(formatApiError(res.status, errText, 'gemini'));
       err.httpStatus = res.status;
@@ -1161,9 +1161,12 @@ async function callAI({
       const emptyErr = new Error(
         finishReason === 'MAX_TOKENS'
           ? 'AI thiếu token đầu ra (MAX_TOKENS). Hãy bấm nút "↻ Chấm lại" ở bài này.'
+          : finishReason === 'RECITATION'
+          ? 'AI kích hoạt bộ lọc chống sao chép nguyên văn (RECITATION). Hãy nhập thêm 1 dòng vào "Ghi chú thêm" (VD: "Viết lại đề theo ngữ cảnh mới") rồi thử lại.'
           : `AI không trả về nội dung (${finishReason || 'EMPTY'}).`
       );
       if (finishReason === 'MAX_TOKENS') emptyErr.isMaxTokens = true;
+      if (finishReason === 'RECITATION') emptyErr.isRecitation = true;
       throw emptyErr;
     }
     if (!expectJson) return text;
@@ -1225,6 +1228,15 @@ async function callAI({
     return provider === 'gemini' ? await invokeGemini(true, true, maxOutputTokens) : await invokeOpenAI();
   } catch (err) {
     if (err.name === 'AbortError' || [401, 403, 404].includes(err.httpStatus)) throw err;
+    if (err.isRecitation && provider === 'gemini') {
+      return await invokeGemini(
+        true,
+        false,
+        maxOutputTokens,
+        '[LƯU Ý BẮT BUỘC: Diễn đạt lại toàn bộ đề bài bằng lời văn tiếng Việt hoàn toàn mới, ngắn gọn theo phong cách VNOJ; KHÔNG sao chép nguyên văn câu chữ từ ảnh/tài liệu gốc. Giữ nguyên 100% yêu cầu toán học, giới hạn dữ liệu và bảng ví dụ Input/Output.]',
+        0.65
+      );
+    }
     if (err.isMaxTokens && provider === 'gemini') {
       return await invokeGemini(true, false, Math.min(16384, maxOutputTokens * 2));
     }
@@ -1250,7 +1262,7 @@ async function testConnection(settings) {
 
 async function normalizeProblemToVnojWithAI(params, settings) {
   const systemPrompt = `Bạn là chuyên gia biên tập đề bài chuẩn VNOJ / DMOJ.
-Nhiệm vụ: Nhận diện đề gốc (văn bản / Word / ảnh / PDF) hoặc phát triển từ ý tưởng, chuẩn hóa thành 4 mục chuẩn VNOJ kèm lời giải tham chiếu.
+Nhiệm vụ: Đọc hiểu đề gốc (văn bản / Word / ảnh / PDF) hoặc phát triển từ ý tưởng, DIỄN ĐẠT LẠI thành đề bài mới gọn gàng chuẩn VNOJ (KHÔNG chép nguyên văn câu chữ từ ảnh/tài liệu gốc để tránh lỗi bản quyền RECITATION, nhưng giữ đúng 100% yêu cầu toán học, giới hạn và ví dụ Input/Output) kèm lời giải tham chiếu.
 
 QUY TẮC BẮT BUỘC:
 1. "code": bắt đầu bằng "thptdd_" viết thường liền không dấu (VD: "thptdd_chuvi", "thptdd_tramsac").
@@ -1291,7 +1303,7 @@ Gợi ý: ...
 6. "solutionCodeCpp": Code C++17 đọc cin ghi cout tương ứng.`;
 
   const userPrompt = `Nguồn đề bài / Ý tưởng:
-${params.rawInput || '(Hãy đọc chính xác toàn bộ chữ, công thức và bảng ví dụ trong tệp ảnh / PDF đính kèm)'}
+${params.rawInput || '(Hãy đọc hiểu đề bài trong tệp ảnh / PDF đính kèm và biên tập, diễn đạt lại bằng lời văn mới chuẩn VNOJ — giữ chính xác mọi công thức, giới hạn và số liệu ví dụ Input/Output)'}
 ${params.extraNotes ? `\nGhi chú thêm: ${params.extraNotes}` : ''}`;
 
   const result = await callAI({
@@ -1301,7 +1313,7 @@ ${params.extraNotes ? `\nGhi chú thêm: ${params.extraNotes}` : ''}`;
     mediaAttachment: params.mediaAttachment || null,
     expectJson: true,
     responseSchema: SCHEMA_NORMALIZE_PROBLEM,
-    temperature: 0.2,
+    temperature: params.mediaAttachment ? 0.35 : 0.25,
     thinkingBudget: 512,
     maxOutputTokens: 8192
   });
@@ -1394,24 +1406,28 @@ async function analyzeSubmissionWithAI(
 ) {
   const styleDesc =
     feedbackStyle === 'strict'
-      ? 'Thẳng thắn vào lỗi kỹ thuật và cách tối ưu.'
+      ? 'Khắt khe chuẩn thi HSG: soi kỹ mọi trường hợp biên, tràn số, bộ nhớ và hằng số thời gian.'
       : feedbackStyle === 'concise'
-      ? 'Cực ngắn gọn (40–70 từ), chỉ nêu lỗi và cách sửa.'
-      : 'Súc tích (~70–100 từ): chỉ rõ lỗi trọng tâm và gợi ý cải thiện code.';
+      ? 'Tối giản 2–3 gạch đầu dòng cực ngắn (≤ 60 từ).'
+      : 'Chuẩn thi đấu (2–4 gạch đầu dòng, ≤ 95 từ): chỉ thẳng lỗi sai và cách tối ưu.';
 
-  const systemPrompt = `Bạn là giáo viên đội tuyển HSG Tin học. Chấm bài theo thang ${maxScore} điểm.
+  const systemPrompt = `Bạn là giám khảo chấm thi lập trình thi đấu (HSG Tin học / VNOJ). Chấm theo thang ${maxScore} điểm.
+TUYỆT ĐỐI KHÔNG VIẾT VĂN VẺ, KHÔNG KHEN NGỢI SÁO RỖNG ("Bài làm tốt", "Em nắm vững...", "Hãy cố gắng..."). Đi thẳng vào kỹ thuật.
 QUY TẮC BẮT BUỘC:
-1. Nếu đề bài / đề thi (văn bản hoặc ảnh/PDF đính kèm) có NHIỀU bài tập, hãy tự đối chiếu tên tệp "${submission.fileName}" (mã bài: "${submission.problemKey || 'Tự nhận diện'}") để chấm ĐÚNG bài tương ứng.
-2. Soi kỹ lỗi tràn số 32-bit (int vs long long), TLE, thiếu biên, sai kích thước mảng, sai tên file INP/OUT. Dùng ký hiệu Unicode (≤, ≥, ·, O(N log N)).
-3. TẤT CẢ nội dung phải CÔ ĐỌNG để tiết kiệm token:
-   - "approach" & "estimatedSubtasks" & "codeQuality": mỗi mục chỉ 1 câu ngắn.
-   - "errors": chỉ liệt kê các lỗi thực sự quan trọng, mỗi lỗi 1 câu ngắn.
-   - "studentFeedback": TÓM GỌN TRONG KHOẢNG 70–100 TỪ (tối đa 100 từ), đi thẳng vào trọng tâm: (a) các lỗi cần sửa (hoặc ghi nhận ngắn gọn nếu đã tối ưu) và (b) gợi ý cụ thể để viết code tốt hơn / tối ưu hơn. Không viết lời chào sáo rỗng.`;
+1. Nếu đề thi (văn bản hoặc ảnh/PDF đính kèm) có NHIỀU bài tập, tự đối chiếu tên tệp "${submission.fileName}" (mã bài: "${submission.problemKey || 'Tự nhận diện'}") để chấm ĐÚNG bài tương ứng.
+2. "approach" & "estimatedSubtasks" & "codeQuality": mỗi mục chỉ 1 cụm từ / 1 câu kỹ thuật cực ngắn.
+3. "errors": Mảng các lỗi còn sai (trống [] nếu hoàn toàn không có lỗi). Mỗi lỗi gồm:
+   - "type": chỉ ghi nhãn ngắn ("Cú pháp", "Logic", "Thuật toán / TLE", "Tràn số / Kiểu dữ liệu", "Thiếu biên", "Đọc/Ghi file").
+   - "detail": ghi thẳng "<Chỗ sai cụ thể ở biến/hàm/điều kiện nào> -> <Cách sửa trực tiếp>" (1 câu ngắn).
+4. "studentFeedback": BẮT BUỘC viết bằng CÁC GẠCH ĐẦU DÒNG bắt đầu bằng "- " (ngăn cách bởi "\\n", tổng 2–4 dòng, tối đa ~95 từ), KHÔNG có câu dẫn:
+   - Chỉ rõ cụ thể từng lỗi còn sai về cú pháp, logic, trường hợp biên hoặc thuật toán (bỏ qua dòng này nếu code đúng hoàn toàn).
+   - Hướng dẫn trực tiếp cách sửa trong code (đổi biến nào sang long long, sửa điều kiện biên nào, đổi cấu trúc dữ liệu nào...).
+   - Góp ý cụ thể để code & thuật toán chuẩn thi đấu hơn (tối ưu độ phức tạp, fast I/O ios::sync_with_stdio(false); cin.tie(nullptr);, kiểm soát kích thước mảng/bộ nhớ, tránh tràn số trung gian...).`;
 
   const userPrompt = `Đề bài / Đề thi:
 ${(problemText || '').slice(0, 12000) || '(Xem đề bài trong ảnh / tệp PDF đính kèm)'}
 ${referenceSolution ? `\nĐáp án / Lưu ý chấm:\n${referenceSolution.slice(0, 3000)}` : ''}
-Học sinh: ${submission.studentName} | Tệp nộp: ${submission.fileName} (Mã bài: ${submission.problemKey || 'GENERAL'}, ${submission.language}) | Thang: ${maxScore} | Yêu cầu: ${styleDesc}
+Học sinh: ${submission.studentName} | Tệp nộp: ${submission.fileName} (Mã bài: ${submission.problemKey || 'GENERAL'}, ${submission.language}) | Thang: ${maxScore} | Chế độ: ${styleDesc}
 
 Mã nguồn:
 \`\`\`
@@ -1425,7 +1441,7 @@ ${(submission.code || '').slice(0, 14000)}
     mediaAttachments: problemMedia,
     expectJson: true,
     responseSchema: SCHEMA_SUBMISSION_REVIEW,
-    temperature: 0.2,
+    temperature: 0.15,
     thinkingBudget: 0,
     maxOutputTokens: 4096,
     signal
@@ -1450,6 +1466,7 @@ async function generateClassSummaryWithAI({ sessionName, problemText, maxScore, 
     .filter((r) => r.status === 'done' && r.analysis)
     .map((r) => ({
       hs: r.studentName,
+      bai: r.fileName,
       diem: r.analysis.score,
       huong: r.analysis.approach,
       loi: (r.analysis.errors || []).map((e) => `${e.type}: ${e.detail}`)
@@ -1457,10 +1474,10 @@ async function generateClassSummaryWithAI({ sessionName, problemText, maxScore, 
 
   return callAI({
     settings,
-    systemPrompt: 'Bạn là giáo viên chuyên Tin. Tổng hợp ngắn gọn kết quả cả lớp và gợi ý chữa bài bằng Markdown tiếng Việt.',
-    userPrompt: `Đợt chấm: ${sessionName} (Thang ${maxScore}) | Cảnh báo trùng lặp: ${similarityPairs.length} cặp\nĐề: ${problemText.slice(0, 1200)}\nKết quả:\n${JSON.stringify(compactList).slice(0, 14000)}\n\nViết 3 mục ngắn:\n1. **Tổng quan kết quả lớp**\n2. **Top lỗi sai cần chữa**\n3. **Gợi ý chữa bài trên lớp**`,
+    systemPrompt: 'Bạn là giám khảo chấm thi chuyên Tin. Viết hoàn toàn bằng các gạch đầu dòng kỹ thuật ngắn gọn, KHÔNG văn vẻ.',
+    userPrompt: `Đợt chấm: ${sessionName} (Thang ${maxScore}) | Trùng lặp code: ${similarityPairs.length} cặp\nĐề: ${problemText.slice(0, 1500)}\nKết quả:\n${JSON.stringify(compactList).slice(0, 14000)}\n\nTổng hợp ngắn gọn bằng gạch đầu dòng 2 mục:\n1. **Các lỗi cú pháp, logic & thuật toán phổ biến nhất**\n2. **Hướng khắc phục & chuẩn hóa code thi đấu cần lưu ý cho lớp**`,
     expectJson: false,
-    temperature: 0.35,
+    temperature: 0.25,
     thinkingBudget: 0,
     maxOutputTokens: 2048
   });
@@ -1675,20 +1692,55 @@ async function exportProblemToDocx(p, includeSolution = false, settings = {}) {
   }
 }
 
+function toFeedbackBullets(rawText) {
+  const src = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!src) return [];
+  const lines = src
+    .split(/\n+/)
+    .map((l) => l.replace(/^\s*(?:[-*•+]|\d+[.)])\s*/, '').trim())
+    .filter(Boolean);
+  if (lines.length > 1) return lines;
+  // Fallback if single paragraph: split on " - " or "; "
+  return lines[0]
+    .split(/\s+-\s+|;\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function formatBulletItemHtml(item) {
+  const safe = escapeHtml(latexToReadableText(item)).replace(/`([^`]+)`/g, '<code>$1</code>');
+  const colonIdx = safe.indexOf(':');
+  if (colonIdx > 0 && colonIdx <= 34) {
+    return `<strong>${safe.slice(0, colonIdx + 1)}</strong>${safe.slice(colonIdx + 1)}`;
+  }
+  return safe;
+}
+
+function renderBulletFeedbackHtml(rawText) {
+  const bullets = toFeedbackBullets(rawText);
+  if (!bullets.length) return '<span class="muted">—</span>';
+  return `<ul class="px-bullet-list">${bullets.map((b) => `<li>${formatBulletItemHtml(b)}</li>`).join('')}</ul>`;
+}
+
 function buildSingleStudentCardHtml(sub, session, settings) {
   const a = sub.analysis || {};
   const maxScore = session.maxScore || 20;
   const errors = a.errors || [];
   const errSection = errors.length
-    ? `<ul class="src-error-list">${errors.map((e) => `<li><strong>[${escapeHtml(e.type)}]</strong> ${markdownToSafeHtml(e.detail)}</li>`).join('')}</ul>`
-    : `<div style="color:#065f46;font-weight:600;">Bài làm tốt, không phát hiện lỗi nghiêm trọng.</div>`;
+    ? `<ul class="src-error-list">${errors.map((e) => `<li><strong>[${escapeHtml(e.type)}]</strong> ${escapeHtml(latexToReadableText(e.detail))}</li>`).join('')}</ul>`
+    : `<div style="color:#065f46;font-weight:600;">• Không phát hiện lỗi cú pháp hoặc sai sót logic trên các Subtask.</div>`;
+
+  const feedbackBullets = toFeedbackBullets(a.studentFeedback || '');
+  const feedbackHtml = feedbackBullets.length
+    ? `<ul class="src-error-list" style="margin:0;">${feedbackBullets.map((b) => `<li>${formatBulletItemHtml(b)}</li>`).join('')}</ul>`
+    : `<div>—</div>`;
 
   return `
     <div class="student-report-card">
       <div class="src-header">
         <div>
-          <div class="src-school">${escapeHtml(settings?.defaultSchool || 'PHIẾU ĐÁNH GIÁ BÀI TẬP TIN HỌC')}</div>
-          <div class="src-doc-title">PHIẾU NHẬN XÉT BÀI LÀM LẬP TRÌNH</div>
+          <div class="src-school">${escapeHtml(settings?.defaultSchool || 'CHUYÊN TIN HỌC')}</div>
+          <div class="src-doc-title">PHIẾU CHẤM &amp; HƯỚNG DẪN KHẮC PHỤC BÀI LÀM</div>
           <div style="font-size:10pt;color:#475569;margin-top:2px;">${escapeHtml(session.name || '')}</div>
         </div>
         <div class="src-score-badge">
@@ -1699,24 +1751,19 @@ function buildSingleStudentCardHtml(sub, session, settings) {
       <div class="src-info-grid">
         <div><strong>Học sinh:</strong> ${escapeHtml(sub.studentName)}</div>
         <div><strong>Tệp bài nộp:</strong> <code>${escapeHtml(sub.fileName)}</code> (${escapeHtml(sub.language)})</div>
-        <div><strong>Độ phức tạp thời gian:</strong> <code>${escapeHtml(a.timeComplexity || '—')}</code></div>
-        <div><strong>Độ phức tạp bộ nhớ:</strong> <code>${escapeHtml(a.spaceComplexity || '—')}</code></div>
+        <div><strong>Thuật toán:</strong> ${escapeHtml(latexToReadableText(a.approach || '—'))}</div>
+        <div><strong>Độ phức tạp &amp; Subtask:</strong> <code>${escapeHtml(a.timeComplexity || '—')}</code> / <code>${escapeHtml(a.spaceComplexity || '—')}</code> • ${escapeHtml(latexToReadableText(a.estimatedSubtasks || '—'))}</div>
       </div>
       <div class="src-section">
-        <div class="src-section-title">1. Hướng giải &amp; Mức độ hoàn thành</div>
-        <div style="margin-bottom:5px;"><strong>Thuật toán sử dụng:</strong> ${markdownToSafeHtml(a.approach || '—')}</div>
-        <div><strong>Ước lượng Subtask:</strong> ${markdownToSafeHtml(a.estimatedSubtasks || '—')}</div>
-      </div>
-      <div class="src-section">
-        <div class="src-section-title">2. Điểm cần lưu ý &amp; khắc phục</div>
+        <div class="src-section-title">1. Các lỗi còn sai sót (Cú pháp / Logic / Thuật toán)</div>
         ${errSection}
       </div>
       <div class="src-section">
-        <div class="src-section-title">3. Nhận xét của Giáo viên</div>
-        <div class="src-feedback-callout">${markdownToSafeHtml(a.studentFeedback || '')}</div>
+        <div class="src-section-title">2. Hướng dẫn khắc phục &amp; Góp ý chuẩn hóa thi đấu</div>
+        <div class="src-feedback-callout">${feedbackHtml}</div>
       </div>
       <div class="src-footer">
-        <span>Ngày nhận xét: ${formatDate(new Date().toISOString())}</span>
+        <span>Ngày chấm: ${formatDate(new Date().toISOString())}</span>
         <span>Giáo viên phụ trách: <strong>${escapeHtml(settings?.defaultTeacher || 'Tổ Chuyên Tin')}</strong></span>
       </div>
     </div>`;
@@ -1760,11 +1807,11 @@ function printClassReportToPdf(session, settings) {
       <div class="src-section">
         <div class="src-section-title">II. Bảng kết quả &amp; nhận xét học sinh</div>
         <table class="subtask-table">
-          <thead><tr><th style="width:40px;">STT</th><th style="width:170px;">Học sinh / Bài</th><th style="width:72px;">Điểm</th><th style="width:115px;">Độ phức tạp</th><th>Nhận xét gửi học sinh</th></tr></thead>
+          <thead><tr><th style="width:40px;">STT</th><th style="width:170px;">Học sinh / Bài</th><th style="width:72px;">Điểm</th><th style="width:115px;">Độ phức tạp</th><th>Lỗi sai sót &amp; Hướng khắc phục chuẩn thi đấu</th></tr></thead>
           <tbody>
             ${subs.map((s, idx) => {
               const a = s.analysis || {};
-              return `<tr><td>${idx + 1}</td><td><strong>${escapeHtml(s.studentName)}</strong><div style="font-size:9pt;color:#475569;">${escapeHtml(s.fileName)}</div></td><td><strong>${a.score !== undefined ? `${a.score}/${maxScore}` : '—'}</strong></td><td><code>${escapeHtml(a.timeComplexity || '—')}</code></td><td>${markdownToSafeHtml(a.studentFeedback || 'Chưa chấm')}</td></tr>`;
+              return `<tr><td>${idx + 1}</td><td><strong>${escapeHtml(s.studentName)}</strong><div style="font-size:9pt;color:#475569;">${escapeHtml(s.fileName)}</div></td><td><strong>${a.score !== undefined ? `${a.score}/${maxScore}` : '—'}</strong></td><td><code>${escapeHtml(a.timeComplexity || '—')}</code></td><td>${a.studentFeedback ? renderBulletFeedbackHtml(a.studentFeedback) : 'Chưa chấm'}</td></tr>`;
             }).join('')}
           </tbody>
         </table>
@@ -1819,7 +1866,7 @@ async function exportStudentCardsToDocx(session, settings, singleSubId = null) {
                   borders: headerBottom,
                   children: [
                     new Paragraph({ children: [new TextRun({ text: (settings?.defaultSchool || 'CHUYÊN TIN HỌC').toUpperCase(), font: FONT, size: 22, bold: true, color: '334155' })] }),
-                    new Paragraph({ spacing: { before: 40 }, children: [new TextRun({ text: 'PHIẾU NHẬN XÉT BÀI LÀM LẬP TRÌNH', font: FONT, size: 30, bold: true, color: '0F172A' })] }),
+                    new Paragraph({ spacing: { before: 40 }, children: [new TextRun({ text: 'PHIẾU CHẤM & HƯỚNG DẪN KHẮC PHỤC BÀI LÀM', font: FONT, size: 28, bold: true, color: '0F172A' })] }),
                     new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: session.name || '', font: FONT, size: 21, italics: true, color: '475569' })] })
                   ]
                 }),
@@ -1861,12 +1908,18 @@ async function exportStudentCardsToDocx(session, settings, singleSubId = null) {
         })
       );
 
-      const secHead = (t) => new Paragraph({ spacing: { before: 200, after: 80 }, children: [new TextRun({ text: t, font: FONT, size: 25, bold: true, color: '0F172A' })] });
+      const secHead = (t) => new Paragraph({ spacing: { before: 190, after: 80 }, children: [new TextRun({ text: t, font: FONT, size: 24, bold: true, color: '0F172A' })] });
       children.push(
-        secHead('1. Đánh giá hướng giải & Mức độ hoàn thành'),
-        new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: '• Thuật toán sử dụng: ', font: FONT, size: 23, bold: true }), new TextRun({ text: latexToReadableText(a.approach || '—'), font: FONT, size: 23 })] }),
-        new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: '• Ước lượng Subtask: ', font: FONT, size: 23, bold: true }), new TextRun({ text: latexToReadableText(a.estimatedSubtasks || '—'), font: FONT, size: 23 })] }),
-        secHead('2. Các điểm cần lưu ý & khắc phục')
+        new Paragraph({
+          spacing: { before: 80, after: 40 },
+          children: [
+            new TextRun({ text: '• Thuật toán: ', font: FONT, size: 23, bold: true }),
+            new TextRun({ text: `${latexToReadableText(a.approach || '—')}   |   `, font: FONT, size: 23 }),
+            new TextRun({ text: 'Mức đạt: ', font: FONT, size: 23, bold: true }),
+            new TextRun({ text: latexToReadableText(a.estimatedSubtasks || '—'), font: FONT, size: 23 })
+          ]
+        }),
+        secHead('1. Các lỗi còn sai sót (Cú pháp / Logic / Thuật toán)')
       );
 
       if (a.errors?.length) {
@@ -1874,11 +1927,24 @@ async function exportStudentCardsToDocx(session, settings, singleSubId = null) {
           children.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: `• [${e.type}] `, font: FONT, size: 23, bold: true, color: 'B91C1C' }), new TextRun({ text: latexToReadableText(e.detail), font: FONT, size: 23 })] }));
         });
       } else {
-        children.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: '✓ Bài làm chính xác, không phát hiện lỗi nghiêm trọng.', font: FONT, size: 23, bold: true, color: '065F46' })] }));
+        children.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: '• Không phát hiện lỗi cú pháp hoặc sai sót logic trên các Subtask.', font: FONT, size: 23, bold: true, color: '065F46' })] }));
       }
 
+      const bulletParas = toFeedbackBullets(a.studentFeedback || '').map((b) => {
+        const cleanB = latexToReadableText(b);
+        const cIdx = cleanB.indexOf(':');
+        const runs =
+          cIdx > 0 && cIdx <= 34
+            ? [
+                new TextRun({ text: `• ${cleanB.slice(0, cIdx + 1)}`, font: FONT, size: 23, bold: true }),
+                new TextRun({ text: cleanB.slice(cIdx + 1), font: FONT, size: 23 })
+              ]
+            : [new TextRun({ text: `• ${cleanB}`, font: FONT, size: 23 })];
+        return new Paragraph({ spacing: { before: 50, after: 50, line: 280 }, children: runs });
+      });
+
       children.push(
-        secHead('3. Nhận xét của Giáo viên'),
+        secHead('2. Hướng dẫn khắc phục & Góp ý chuẩn hóa thi đấu'),
         new Table({
           width: { size: 100, type: WidthType.PERCENTAGE },
           rows: [
@@ -1892,13 +1958,13 @@ async function exportStudentCardsToDocx(session, settings, singleSubId = null) {
                     right: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
                     left: { style: BorderStyle.SINGLE, size: 20, color: '111827' }
                   },
-                  children: [new Paragraph({ spacing: { before: 100, after: 100, line: 300 }, children: [new TextRun({ text: latexToReadableText(a.studentFeedback || ''), font: FONT, size: 24 })] })]
+                  children: bulletParas.length ? bulletParas : [new Paragraph({ children: [new TextRun({ text: '—', font: FONT, size: 23 })] })]
                 })
               ]
             })
           ]
         }),
-        new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 240 }, children: [new TextRun({ text: `Ngày nhận xét: ${formatDate(new Date().toISOString())}  |  Giáo viên: ${settings?.defaultTeacher || 'Tổ Chuyên Tin'}`, font: FONT, size: 21, italics: true, color: '475569' })] })
+        new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 220 }, children: [new TextRun({ text: `Ngày chấm: ${formatDate(new Date().toISOString())}  |  Giáo viên: ${settings?.defaultTeacher || 'Tổ Chuyên Tin'}`, font: FONT, size: 21, italics: true, color: '475569' })] })
       );
     });
 
@@ -1944,13 +2010,20 @@ async function exportSessionToDocx(session, settings) {
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [
-          new TableRow({ children: ['STT', 'Học sinh / Tệp', 'Điểm', 'Độ phức tạp', 'Nhận xét gửi học sinh'].map((h) => new TableCell({ borders: cellBorders, shading: { fill: 'F1F5F9' }, children: [new Paragraph({ children: [new TextRun({ text: h, font: FONT, size: 22, bold: true })] })] })) }),
+          new TableRow({ children: ['STT', 'Học sinh / Tệp', 'Điểm', 'Độ phức tạp', 'Lỗi sai sót & Hướng khắc phục'].map((h) => new TableCell({ borders: cellBorders, shading: { fill: 'F1F5F9' }, children: [new Paragraph({ children: [new TextRun({ text: h, font: FONT, size: 22, bold: true })] })] })) }),
           ...subs.map((s, idx) => {
             const a = s.analysis || {};
+            const fbBullets = toFeedbackBullets(a.studentFeedback || '');
+            const fbParas = fbBullets.length
+              ? fbBullets.map((b) => new Paragraph({ spacing: { after: 30 }, children: [new TextRun({ text: `• ${latexToReadableText(b)}`, font: FONT, size: 21 })] }))
+              : [new Paragraph({ children: [new TextRun({ text: 'Chưa chấm', font: FONT, size: 21 })] })];
             return new TableRow({
-              children: [String(idx + 1), `${s.studentName} (${s.fileName})`, a.score !== undefined ? `${a.score}/${session.maxScore || 20}` : '—', a.timeComplexity || '—', latexToReadableText(a.studentFeedback || 'Chưa chấm')].map(
-                (val) => new TableCell({ borders: cellBorders, children: [new Paragraph({ children: [new TextRun({ text: val, font: FONT, size: 21 })] })] })
-              )
+              children: [
+                ...[String(idx + 1), `${s.studentName} (${s.fileName})`, a.score !== undefined ? `${a.score}/${session.maxScore || 20}` : '—', a.timeComplexity || '—'].map(
+                  (val) => new TableCell({ borders: cellBorders, children: [new Paragraph({ children: [new TextRun({ text: val, font: FONT, size: 21 })] })] })
+                ),
+                new TableCell({ borders: cellBorders, children: fbParas })
+              ]
             });
           })
         ]
@@ -2190,13 +2263,13 @@ function createDemoSession() {
       analysis: {
         score: 20,
         level: 'Tối ưu',
-        approach: 'Chặt nhị phân kết quả kết hợp tham lam tuyến tính.',
-        estimatedSubtasks: 'Đạt 100% số test.',
+        approach: 'Chặt nhị phân kết quả + Tham lam tuyến tính',
+        estimatedSubtasks: 'Đạt 100% test (Subtask 1–3)',
         timeComplexity: 'O(N log S)',
         spaceComplexity: 'O(N)',
         errors: [],
-        codeQuality: 'Code gọn, dùng long long chuẩn.',
-        studentFeedback: 'Thuật toán chặt nhị phân kết hợp tham lam chính xác, cận dưới max(a) và kiểu long long xử lý trọn vẹn mọi trường hợp biên. Gợi ý nhỏ: nên kiểm tra giá trị trả về của freopen hoặc tách hàm check ra ngoài main nếu bài toán mở rộng nhiều truy vấn.'
+        codeQuality: 'Chuẩn thi đấu, dùng long long & fast I/O.',
+        studentFeedback: '- Logic & Thuật toán: Chặt nhị phân trên đoạn [max(a), sum(a)] kết hợp kiểm tra tham lam O(N) chính xác ở mọi biên K = 1 và K = N.\n- Góp ý chuẩn thi đấu: Nên kiểm tra điều kiện tồn tại tệp trước freopen hoặc bọc bằng #ifndef ONLINE_JUDGE để nộp trực tiếp được trên cả Themis lẫn VNOJ.'
       }
     },
     {
@@ -2209,17 +2282,18 @@ function createDemoSession() {
       status: 'done',
       analysis: {
         score: 12,
-        level: 'Khá tốt',
-        approach: 'Chặt nhị phân kết quả kết hợp tham lam.',
-        estimatedSubtasks: 'Qua Subtask 1–2; sai Subtask 3 do tràn số.',
+        level: 'Sai Subtask 3',
+        approach: 'Chặt nhị phân kết quả + Tham lam',
+        estimatedSubtasks: 'Qua Subtask 1–2; WA Subtask 3',
         timeComplexity: 'O(N log S)',
         spaceComplexity: 'O(N)',
         errors: [
-          { type: 'Tràn số 32-bit', detail: 'Biến l, r, mid, s dùng int bị tràn khi tổng vượt 2·10^9.' },
-          { type: 'Tốc độ I/O', detail: 'Thiếu ios::sync_with_stdio(false) khi đọc N = 2·10^5.' }
+          { type: 'Tràn số / Kiểu dữ liệu', detail: 'Biến l, r, mid, s và tham số lim dùng int -> Đổi toàn bộ sang long long (tổng a[i] lên tới 2·10^14).' },
+          { type: 'Logic', detail: 'Phép tính mid = (l + r) / 2 dễ tràn số khi cận lớn -> Sửa thành mid = l + (r - l) / 2.' },
+          { type: 'Thuật toán / TLE', detail: 'Thiếu fast I/O khi đọc N = 2·10^5 -> Thêm ios::sync_with_stdio(false); cin.tie(nullptr); đầu hàm main.' }
         ],
-        codeQuality: 'Cấu trúc rõ ràng nhưng sai kiểu dữ liệu.',
-        studentFeedback: 'Lỗi chính: các biến tổng và cận nhị phân (l, r, mid, s, tham số lim) dùng kiểu int nên tràn số ở Subtask 3 khi tổng năng lượng đạt 2·10^14. Gợi ý cải thiện: đổi toàn bộ sang long long, viết mid = l + (r - l) / 2 và thêm ios::sync_with_stdio(false); cin.tie(nullptr); để tối ưu tốc độ đọc.'
+        codeQuality: 'Sai kiểu dữ liệu số nguyên 64-bit.',
+        studentFeedback: '- Lỗi tràn số: Các biến l, r, mid, ans, s và tham số check(int lim) khai báo kiểu int nên bị tràn số âm ở Subtask 3 khi tổng vượt 2·10^9.\n- Cách khắc phục: Đổi toàn bộ biến tổng, mảng a[] và cận nhị phân sang long long; sửa công thức chia đôi thành mid = l + (r - l) / 2.\n- Góp ý chuẩn thi đấu: Bổ sung ios::sync_with_stdio(false); cin.tie(nullptr); ở đầu main() để tránh TLE khi đọc 2·10^5 số.'
       }
     },
     {
@@ -2233,13 +2307,13 @@ function createDemoSession() {
       analysis: {
         score: 20,
         level: 'Tối ưu',
-        approach: 'Chặt nhị phân kết quả kết hợp tham lam.',
-        estimatedSubtasks: 'Qua 100% số test.',
+        approach: 'Chặt nhị phân kết quả + Tham lam',
+        estimatedSubtasks: 'Đạt 100% test (Subtask 1–3)',
         timeComplexity: 'O(N log S)',
         spaceComplexity: 'O(N)',
         errors: [],
-        codeQuality: 'Cấu trúc tương đồng bài của Nguyễn Minh Khôi.',
-        studentFeedback: 'Thuật toán và kiểu dữ liệu long long chính xác, đảm bảo độ phức tạp O(N log S). Lưu ý mã nguồn có cấu trúc giống 100% bài khác trong lớp; em nên tự rèn cách tổ chức hàm kiểm tra độc lập để nắm chắc bản chất chặt nhị phân.'
+        codeQuality: 'Trùng cấu trúc 100% với bài Nguyễn Minh Khôi.',
+        studentFeedback: '- Thuật toán: Cài đặt đúng chặt nhị phân O(N log S), xử lý chuẩn kiểu long long và cận dưới max(arr).\n- Cảnh báo & Góp ý thi đấu: Cấu trúc token trùng 100% với bài khác trong lớp; khi đi thi cần tự viết hàm check độc lập và kiểm tra kỹ trường hợp N = 0 hoặc dữ liệu rỗng.'
       }
     }
   ];
@@ -2255,7 +2329,7 @@ function createDemoSession() {
     simThreshold: 75,
     submissions,
     similarityPairs: [],
-    classSummaryMarkdown: '1. **Tổng quan**: Đa số học sinh cài đúng chặt nhị phân kết quả.\n2. **Lỗi cần lưu ý**: Tràn số `int` ở biến tổng và thiếu tối ưu `cin/cout`.'
+    classSummaryMarkdown: '- **Lỗi sai phổ biến**: Khai báo `int` cho tổng năng lượng và cận nhị phân gây tràn số ở Subtask 3 (`2·10^14`); tính `(l + r) / 2` dễ tràn số trung gian.\n- **Chuẩn hóa thi đấu cần rèn**: Luôn ước lượng giới hạn tổng trước khi chọn `int` hay `long long`, viết `l + (r - l) / 2` và bật `ios::sync_with_stdio(false); cin.tie(nullptr);`.'
   };
 }
 
@@ -3356,7 +3430,7 @@ function renderStudentsResultTable() {
           <td>${stuCell}</td>
           <td><span class="score-text">${escapeHtml(a.score)}/${maxScore}</span></td>
           <td><code>${escapeHtml(a.timeComplexity || '—')}</code></td>
-          <td>${errTags ? `<div style="margin-bottom:4px;">${errTags}</div>` : ''}<div>${escapeHtml(a.studentFeedback || '')}</div></td>
+          <td>${errTags ? `<div style="margin-bottom:4px;">${errTags}</div>` : ''}${renderBulletFeedbackHtml(a.studentFeedback)}</td>
           <td>
             <div style="display:flex;flex-direction:column;gap:5px;">
               <div style="display:flex;gap:4px;">
